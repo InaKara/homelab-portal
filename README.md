@@ -51,7 +51,7 @@ uv run --env-file .env --locked python manage.py test
 
 ## Container releases
 
-When release publishing is enabled, a push to `main` builds an ARM64 image and runs the Django
-tests inside that image. Successful runs publish a commit tag and advance
-the `main` tag for the current branch head. The workflow requires an existing private package and `PORTAL_RELEASE_ENABLED=true` before publishing.
-Deployments can resolve the moving tag and pin the resulting image digest.
+A push to `main` builds an ARM64 image and runs the Django tests inside that image.
+Successful runs publish a commit tag to the public GitHub Container Registry package
+and advance its `main` tag for the current branch head. Deployments can pull without a
+registry credential and pin the resulting image digest.

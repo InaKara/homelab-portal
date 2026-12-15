@@ -77,6 +77,21 @@ def display_services(services):
     return rows
 
 
+def display_containers(containers):
+    if not isinstance(containers, list):
+        return None
+    return [
+        {
+            "name": item["name"],
+            "cpu": item.get("cpu") or "Unavailable",
+            "memory_used": item.get("memory_used") or "Unavailable",
+            "memory_limit": item.get("memory_limit") or "Unavailable",
+        }
+        for item in containers
+        if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"]
+    ]
+
+
 def overview_context(snapshot_path):
     """Use samples for demo mode and show unavailability for a failed snapshot."""
     if snapshot_path is None:
@@ -109,4 +124,5 @@ def overview_context(snapshot_path):
         "collected_at": collected,
         "metrics": display_metrics(metrics),
         "services": display_services(services),
+        "containers": display_containers(snapshot.get("containers")),
     }

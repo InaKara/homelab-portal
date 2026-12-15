@@ -48,6 +48,37 @@
       </table>
     </div>
   </section>
+  <section aria-labelledby="containers-title">
+    <h2 id="containers-title">Docker containers</h2>
+    {% if containers %}
+      <div class="panel table-panel">
+        <table aria-labelledby="containers-title">
+          <thead>
+            <tr>
+              <th scope="col">Container</th>
+              <th scope="col">CPU</th>
+              <th scope="col">Memory used</th>
+              <th scope="col">Memory limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for container in containers %}
+              <tr>
+                <th scope="row">{{ container.name }}</th>
+                <td>{{ container.cpu }}</td>
+                <td>{{ container.memory_used }}</td>
+                <td>{{ container.memory_limit }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif containers is None %}
+      <p class="panel source-message">Container readings are unavailable.</p>
+    {% else %}
+      <p class="panel source-message">No running containers.</p>
+    {% endif %}
+  </section>
   {% endif %}
 </main>
 {% endblock %}

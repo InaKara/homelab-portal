@@ -9,6 +9,9 @@ OVERVIEW = {
         {"label": "Uptime", "value": "2d 14h", "detail": "Since last boot"},
         {"label": "Disk free", "value": "43 GB", "detail": "Local storage"},
     ),
+    "containers": (
+        {"name": "sample-web", "cpu": "0.12%", "memory_used": "26 MiB", "memory_limit": "256 MiB"},
+    ),
     "services": (
         {"name": "Web proxy", "kind": "Container", "state": "Running", "tone": "good"},
         {"name": "Secure shell", "kind": "System service", "state": "Running", "tone": "good"},

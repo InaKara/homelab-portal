@@ -46,6 +46,12 @@ class OverviewTests(TestCase):
                 "collected_at": captured.isoformat(),
                 "metrics": {"battery_percent": 71, "cpu_temperature_c": 41},
                 "services": {"docker": "active", "heartbeat": "inactive"},
+                "containers": [{
+                    "name": "sample-worker",
+                    "cpu": "1.25%",
+                    "memory_used": "51 MiB",
+                    "memory_limit": "256 MiB",
+                }],
             }), encoding="utf-8")
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 response = self.client.get(reverse("overview"))
@@ -54,6 +60,11 @@ class OverviewTests(TestCase):
         self.assertContains(response, "71%")
         self.assertContains(response, "Heartbeat timer")
         self.assertContains(response, "Inactive")
+        self.assertContains(response, "Docker containers")
+        self.assertContains(response, "sample-worker")
+        self.assertContains(response, "1.25%")
+        self.assertContains(response, "51 MiB")
+        self.assertContains(response, "256 MiB")
         self.assertNotContains(response, "Sample data")
 
     def test_old_snapshot_is_visibly_stale_and_keeps_readings(self):
@@ -70,6 +81,7 @@ class OverviewTests(TestCase):
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 response = self.client.get(reverse("overview"))
         self.assertContains(response, "Stale snapshot")
+        self.assertContains(response, "Container readings are unavailable.")
         self.assertContains(response, "71%")
 
     def test_bad_configured_snapshot_never_falls_back_to_sample_data(self):

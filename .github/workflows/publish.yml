@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   publish:
+    if: ${{ vars.PORTAL_RELEASE_ENABLED == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
 

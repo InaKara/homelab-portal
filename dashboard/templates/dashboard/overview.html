@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% load tz %}
+{% block title %}Overview | Homelab{% endblock %}
+{% block header_actions %}
+<form action="{% url 'logout' %}" method="post">
+  {% csrf_token %}
+  <button type="submit" class="button">Sign out</button>
+</form>
+{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading">
+    <h1>Overview</h1>
+    <span class="sample-label{% if snapshot_stale %} state-warn{% endif %}">{{ source_label }}</span>
+    {% if collected_at %}
+      <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
+    {% endif %}
+  </div>
+  {% if source_message %}
+    <p class="panel source-message">{{ source_message }}</p>
+  {% else %}
+  <section aria-labelledby="device-title">
+    <h2 id="device-title">Device status</h2>
+    <dl class="metrics">
+      {% for metric in metrics %}
+        <div class="panel metric">
+          <dt>{{ metric.label }}</dt>
+          <dd class="metric-value">{{ metric.value }}</dd>
+          <dd class="metric-detail">{{ metric.detail }}</dd>
+        </div>
+      {% endfor %}
+    </dl>
+  </section>
+  <section aria-labelledby="services-title">
+    <h2 id="services-title">Services</h2>
+    <div class="panel table-panel">
+      <table aria-labelledby="services-title">
+        <thead><tr><th scope="col">Service</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          {% for service in services %}
+            <tr>
+              <th scope="row">{{ service.name }}</th>
+              <td>{{ service.kind }}</td>
+              <td><span class="state state-{{ service.tone }}">{{ service.state }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

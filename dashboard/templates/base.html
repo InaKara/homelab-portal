@@ -1,0 +1,19 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Homelab{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'dashboard/portal.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="wordmark" href="{% url 'overview' %}">Homelab</a>
+      {% block header_actions %}{% endblock %}
+    </div>
+  </header>
+  {% block content %}{% endblock %}
+</body>
+</html>

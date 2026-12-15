@@ -1,0 +1,88 @@
+"""Check that the pilot overview stays behind authentication."""
+
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from secrets import token_urlsafe
+from tempfile import TemporaryDirectory
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+
+@override_settings(STATUS_SNAPSHOT_FILE="")
+class OverviewTests(TestCase):
+    def test_guest_sees_sign_in_without_device_readings(self):
+        response = self.client.get(reverse("overview"), follow=True)
+        self.assertRedirects(response, "/login/?next=/")
+        self.assertContains(response, "Sign in")
+        self.assertNotContains(response, "Device status")
+
+    def test_sign_in_opens_the_sample_overview_and_sign_out_closes_it(self):
+        password = token_urlsafe(24)
+        account = get_user_model().objects.create_user(
+            username="test-account", password=password
+        )
+        response = self.client.post(
+            reverse("login"), {"username": account.username, "password": password}
+        )
+        self.assertRedirects(response, reverse("overview"))
+        overview = self.client.get(reverse("overview"))
+        self.assertContains(overview, "Sample data")
+        self.assertContains(overview, "Battery")
+        self.assertContains(overview, "Services")
+        self.assertRedirects(self.client.post(reverse("logout")), reverse("login"))
+        self.assertRedirects(self.client.get(reverse("overview")), "/login/?next=/")
+
+    def test_device_snapshot_shows_timestamp_and_selected_service_state(self):
+        account = get_user_model().objects.create_user(username="snapshot-reader")
+        self.client.force_login(account)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            captured = datetime.now(timezone.utc).replace(microsecond=0)
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": captured.isoformat(),
+                "metrics": {"battery_percent": 71, "cpu_temperature_c": 41},
+                "services": {"docker": "active", "heartbeat": "inactive"},
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("overview"))
+        self.assertContains(response, "Device snapshot")
+        self.assertContains(response, captured.strftime("%Y-%m-%d %H:%M:%S UTC"))
+        self.assertContains(response, "71%")
+        self.assertContains(response, "Heartbeat timer")
+        self.assertContains(response, "Inactive")
+        self.assertNotContains(response, "Sample data")
+
+    def test_old_snapshot_is_visibly_stale_and_keeps_readings(self):
+        account = get_user_model().objects.create_user(username="snapshot-reader")
+        self.client.force_login(account)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": (datetime.now(timezone.utc) - timedelta(minutes=4)).isoformat(),
+                "metrics": {"battery_percent": 71},
+                "services": {},
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("overview"))
+        self.assertContains(response, "Stale snapshot")
+        self.assertContains(response, "71%")
+
+    def test_bad_configured_snapshot_never_falls_back_to_sample_data(self):
+        account = get_user_model().objects.create_user(username="snapshot-reader")
+        self.client.force_login(account)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                for contents in (None, "invalid", "{}", '{"schema_version": 2}'):
+                    with self.subTest(contents=contents):
+                        if contents is not None:
+                            path.write_text(contents, encoding="utf-8")
+                        response = self.client.get(reverse("overview"))
+                        self.assertContains(response, "Snapshot unavailable")
+                        self.assertNotContains(response, "Sample data")
+

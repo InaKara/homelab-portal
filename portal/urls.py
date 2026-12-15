@@ -1,0 +1,13 @@
+"""Entry points for the local web interface."""
+
+from django.contrib.auth.views import LoginView, LogoutView
+from django.urls import path
+
+from dashboard.views import overview
+
+
+urlpatterns = [
+    path("", overview, name="overview"),
+    path("login/", LoginView.as_view(), name="login"),
+    path("logout/", LogoutView.as_view(), name="logout"),
+]

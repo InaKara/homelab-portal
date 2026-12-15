@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!manage.py
+!portal/
+!portal/**
+!dashboard/
+!dashboard/**
+**/__pycache__/
+**/*.py[cod]

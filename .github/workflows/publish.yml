@@ -24,6 +24,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Require an existing private container package
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="${GITHUB_REPOSITORY%%/*}"
+          package="${GITHUB_REPOSITORY#*/}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GHCR_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "${GITHUB_API_URL}/users/${owner}/packages/container/${package}" \
+            | jq --exit-status '.package_type == "container" and .visibility == "private"' >/dev/null
+
       - name: Build and test ARM64 image
         shell: bash
         run: |

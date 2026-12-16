@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Screen timeout | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading"><h1>Screen timeout</h1></div>
+  <div class="panel source-message">
+    {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
+    {% if not device.error %}
+    <p>Current setting <strong>{% if device.current == 0 %}Unlimited{% else %}{{ device.current }} seconds{% endif %}</strong></p>
+    <p class="metric-detail">Applying a change restarts the display timer if the screen is on.</p>
+    <form class="login-form" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="operation" value="set">
+      <input type="hidden" name="expected" value="{{ device.current }}">
+      <label class="field">Seconds
+        <input type="number" name="seconds" min="0" max="{{ max_seconds }}" value="{{ device.current }}" required>
+      </label>
+      <div class="topbar-actions"><button class="button button-primary" type="submit">Apply</button></div>
+    </form>
+    <form class="login-form" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="expected" value="{{ device.current }}">
+      <div class="topbar-actions">
+        <button class="button" type="submit" name="operation" value="set">Unlimited</button>
+        <input type="hidden" name="seconds" value="0">
+        {% if device.previous is not None %}
+        <button class="button" type="submit" name="operation" value="undo">Undo last change ({% if device.previous == 0 %}Unlimited{% else %}{{ device.previous }} seconds{% endif %})</button>
+        {% endif %}
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

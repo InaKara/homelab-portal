@@ -65,6 +65,7 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATUS_SNAPSHOT_FILE = os.environ.get("HOMELAB_STATUS_FILE", "")
+SCREEN_TIMEOUT_SOCKET = os.environ.get("HOMELAB_SCREEN_TIMEOUT_SOCKET", "/status/screen-timeout.sock")
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "overview"

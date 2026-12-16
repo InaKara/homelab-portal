@@ -244,3 +244,37 @@ class EventsTests(TestCase):
             self.assertContains(response, label)
         self.assertNotContains(response, "A raw message should never appear")
         self.assertNotContains(response, "Untrusted event")
+
+
+
+class ScreenTimeoutTests(TestCase):
+    def test_operator_and_csrf_are_required(self):
+        guest = self.client.get(reverse("screen_timeout"))
+        self.assertRedirects(guest, "/login/?next=/settings/screen/")
+        member = get_user_model().objects.create_user(username="ordinary-user")
+        self.client.force_login(member)
+        self.assertEqual(self.client.get(reverse("screen_timeout")).status_code, 403)
+
+        from django.test import Client
+        from unittest.mock import patch
+        operator = get_user_model().objects.create_superuser(username="screen-operator")
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(operator)
+        with patch("dashboard.device_settings.device_request") as device:
+            self.assertEqual(strict.post(reverse("screen_timeout"), {
+                "operation": "set", "expected": 300, "seconds": 0,
+            }).status_code, 403)
+            device.assert_not_called()
+
+    def test_unlimited_and_undo_call_only_the_device_setting(self):
+        from unittest.mock import patch
+        operator = get_user_model().objects.create_superuser(username="screen-operator")
+        self.client.force_login(operator)
+        with patch("dashboard.device_settings.device_request", return_value={"current": 0, "previous": 300}) as device:
+            response = self.client.post(reverse("screen_timeout"), {"operation": "set", "expected": 300, "seconds": 0})
+            device.assert_called_once_with(operator.pk, "set", expected=300, seconds=0)
+            self.assertContains(response, "Undo last change (300 seconds)")
+        with patch("dashboard.device_settings.device_request", return_value={"current": 300, "previous": 0}) as device:
+            response = self.client.post(reverse("screen_timeout"), {"operation": "undo", "expected": 0})
+            device.assert_called_once_with(operator.pk, "undo", expected=0, seconds=None)
+            self.assertContains(response, "300 seconds")

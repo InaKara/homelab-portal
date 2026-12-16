@@ -1,10 +1,12 @@
 """Render the signed-in, read-only overview."""
 
+from datetime import datetime, timedelta, timezone
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
-from dashboard.status_snapshot import overview_context
+from dashboard.status_snapshot import JOB_LABELS, overview_context
 
 
 def snapshot_context():
@@ -33,4 +35,34 @@ def apps(request):
 @login_required
 def events(request):
     """Show recent operational events without raw logs."""
-    return render(request, "dashboard/events.html", {**snapshot_context(), "page": "events"})
+    context = snapshot_context()
+    window = request.GET.get("window", "6")
+    if window not in ("1", "6", "24"):
+        window = "6"
+    service = request.GET.get("service", "")
+    if service not in JOB_LABELS:
+        service = ""
+    failures = request.GET.get("failures") == "1"
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=int(window))
+    jobs = context.get("job_history") or []
+    diagnostics = [
+        {**event, "service": job["name"]}
+        for job in jobs if not service or job["key"] == service
+        for event in job["history"]
+        if event["at"] >= cutoff and (not failures or not event["succeeded"])
+    ]
+    diagnostics.sort(key=lambda event: event["at"], reverse=True)
+    portal = next((row for row in context.get("service_inventory") or []
+                   if row["name"] == "Homelab Portal"), {})
+    context.update({
+        "page": "events",
+        "running_commit": portal.get("revision"),
+        "last_check": next((job.get("attempt") for job in jobs if job["key"] == "portal_updater"), None),
+        "diagnostics": diagnostics[:60],
+        "diagnostics_truncated": len(diagnostics) > 60,
+        "filter_service": service,
+        "filter_window": window,
+        "filter_failures": failures,
+        "job_labels": JOB_LABELS,
+    })
+    return render(request, "dashboard/events.html", context)

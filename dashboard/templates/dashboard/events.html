@@ -10,6 +10,22 @@
     <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
     {% endif %}
   </div>
+  <section aria-labelledby="release-heading">
+    <h2 id="release-heading">Portal deployment</h2>
+    <dl class="panel source-message metrics">
+      <div class="metric">
+        <dt>Running commit</dt><dd>{% if running_commit %}<code>{{ running_commit }}</code>{% else %}Unavailable{% endif %}</dd>
+      </div>
+      <div class="metric">
+        <dt>Last update check</dt><dd>{% if last_check %}{{ last_check.result }} · <time datetime="{{ last_check.at|utc|date:'c' }}">{{ last_check.at|utc|date:"Y-m-d H:i:s" }} UTC</time>{% else %}Unavailable{% endif %}</dd>
+      </div>
+      <div class="metric">
+        <dt>Next scheduled check</dt><dd>{% if next_check %}<time datetime="{{ next_check|utc|date:'c' }}">{{ next_check|utc|date:"Y-m-d H:i:s" }} UTC</time>{% else %}Unavailable{% endif %}</dd>
+      </div>
+    </dl>
+  </section>
+  <section aria-labelledby="recent-events-heading">
+  <h2 id="recent-events-heading">Recent events</h2>
   {% if events %}
   <ul class="service-list">
     {% for event in events %}
@@ -28,6 +44,7 @@
   {% if not update_history_available %}Portal update history is unavailable.
   {% elif not update_failure_recorded %}No portal update failure in the available journal history.{% endif %}
   </p>
+  </section>
   <section aria-labelledby="job-history-heading">
     <h2 id="job-history-heading">Scheduled jobs</h2>
     {% if job_history %}
@@ -46,6 +63,43 @@
     </ul>
     {% else %}
     <p class="panel source-message">Scheduled job history is unavailable.</p>
+    {% endif %}
+  </section>
+  <section aria-labelledby="diagnostics-heading">
+    <h2 id="diagnostics-heading">Job diagnostics</h2>
+    <form method="get" class="panel source-message topbar-actions">
+      <label>Service
+        <select name="service">
+          <option value="">All monitored jobs</option>
+          {% for key, name in job_labels.items %}<option value="{{ key }}"{% if filter_service == key %} selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Period
+        <select name="window">
+          <option value="1"{% if filter_window == '1' %} selected{% endif %}>Last hour</option>
+          <option value="6"{% if filter_window == '6' %} selected{% endif %}>Last 6 hours</option>
+          <option value="24"{% if filter_window == '24' %} selected{% endif %}>Last 24 hours</option>
+        </select>
+      </label>
+      <label><input type="checkbox" name="failures" value="1"{% if filter_failures %} checked{% endif %}> Failures only</label>
+      <button class="button" type="submit">Apply filters</button>
+    </form>
+    {% if diagnostics %}
+    <div class="panel table-panel">
+      <table aria-labelledby="diagnostics-heading">
+        <thead><tr><th scope="col">Time</th><th scope="col">Service</th><th scope="col">Result</th></tr></thead>
+        <tbody>
+        {% for event in diagnostics %}
+          <tr><td><time datetime="{{ event.at|utc|date:'c' }}">{{ event.at|utc|date:"Y-m-d H:i:s" }} UTC</time></td><th scope="row">{{ event.service }}</th><td><span class="state {% if event.succeeded %}state-good{% else %}state-warn{% endif %}">{{ event.result }}</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if diagnostics_truncated %}<p class="snapshot-time">Showing the 60 most recent matches.</p>{% endif %}
+    {% elif job_history %}
+      <p class="panel source-message">No matching records in the available history.</p>
+    {% else %}
+      <p class="panel source-message">No diagnostic history is available from the host.</p>
     {% endif %}
   </section>
 </main>

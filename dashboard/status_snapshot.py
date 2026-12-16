@@ -124,6 +124,9 @@ def display_inventory(inventory):
         row = {key: item[key] for key in fields}
         if isinstance(item.get("detail"), str):
             row["detail"] = item["detail"]
+        revision = item.get("revision")
+        if isinstance(revision, str) and re.fullmatch(r"[a-f0-9]{40}", revision):
+            row["revision"] = revision[:7]
         raw = item.get("state")
         state, tone = INVENTORY_STATES.get(
             raw if isinstance(raw, str) else "", ("Unknown", "info"),
@@ -166,6 +169,24 @@ JOB_RESULTS = {
 }
 
 
+def event_time(raw):
+    try:
+        at = datetime.fromisoformat(raw)
+        return at if at.utcoffset() is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def job_outcome(raw):
+    if not isinstance(raw, dict):
+        return None
+    result = raw.get("result")
+    if not isinstance(result, str) or result not in JOB_RESULTS:
+        return None
+    at = event_time(raw.get("at"))
+    return {"at": at, "result": JOB_RESULTS[result], "succeeded": result == "success"} if at else None
+
+
 def job_history(raw):
     if not isinstance(raw, list):
         return None
@@ -176,21 +197,15 @@ def job_history(raw):
         key = item.get("job")
         if not isinstance(key, str) or key not in JOB_LABELS:
             continue
-        job = {"name": JOB_LABELS[key]}
+        job = {"name": JOB_LABELS[key], "key": key}
         for field in ("attempt", "success", "failure"):
-            outcome = item.get(field)
-            if not isinstance(outcome, dict):
-                continue
-            result = outcome.get("result")
-            if not isinstance(result, str) or result not in JOB_RESULTS:
-                continue
-            try:
-                at = datetime.fromisoformat(outcome["at"])
-                if at.utcoffset() is None:
-                    continue
-            except (KeyError, TypeError, ValueError):
-                continue
-            job[field] = {"at": at, "result": JOB_RESULTS[result]}
+            outcome = job_outcome(item.get(field))
+            if outcome:
+                job[field] = outcome
+        history = item.get("history")
+        job["history"] = [
+            outcome for row in history if (outcome := job_outcome(row))
+        ] if isinstance(history, list) else []
         jobs.append(job)
     return jobs
 
@@ -226,6 +241,7 @@ def event_context(raw):
         "update_history_available": raw.get("update_history_available") is True,
         "update_failure_recorded": any(event["kind"] == "update_failed" for event in events),
         "job_history": job_history(raw.get("jobs")),
+        "next_check": event_time(raw.get("next_check")),
     }
 
 

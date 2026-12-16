@@ -233,7 +233,11 @@ class EventsTests(TestCase):
                     "job": "heartbeat", "attempt": {"at": now.isoformat(), "result": "success"},
                     "success": {"at": now.isoformat(), "result": "success"},
                     "failure": {"at": (now - timedelta(hours=1)).isoformat(), "result": "timeout"},
-                }], "items": [
+                    "history": [
+                        {"at": now.isoformat(), "result": "success"},
+                        {"at": (now - timedelta(minutes=10)).isoformat(), "result": "timeout"},
+                    ],
+                }], "next_check": (now + timedelta(minutes=30)).isoformat(), "items": [
                     {"kind": "boot", "at": (now - timedelta(hours=2)).isoformat()},
                     {"kind": "deployment", "at": now.isoformat(), "revision": "a" * 40},
                     {"kind": "update_failed", "at": (now - timedelta(minutes=5)).isoformat(),
@@ -243,6 +247,10 @@ class EventsTests(TestCase):
             }), encoding="utf-8")
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 response = self.client.get(reverse("events"))
+                filtered = self.client.get(reverse("events"), {"service": "heartbeat", "window": "1", "failures": "1"})
+        self.assertContains(filtered, "Timed out", count=2)
+        self.assertContains(filtered, "Succeeded", count=1)
+        self.assertContains(response, "Next scheduled check")
         for label in ("Latest device boot", "Latest successful portal deployment",
                       "Latest recorded portal update failure", "aaaaaaa"):
             self.assertContains(response, label)

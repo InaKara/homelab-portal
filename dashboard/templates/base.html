@@ -17,6 +17,7 @@
           <a href="{% url 'overview' %}"{% if page == 'overview' %} aria-current="page"{% endif %}>Overview</a>
           <a href="{% url 'services' %}"{% if page == 'services' %} aria-current="page"{% endif %}>Services</a>
           <a href="{% url 'apps' %}"{% if page == 'apps' %} aria-current="page"{% endif %}>Apps</a>
+          <a href="{% url 'events' %}"{% if page == 'events' %} aria-current="page"{% endif %}>Events</a>
         </nav>
         <form action="{% url 'logout' %}" method="post">
           {% csrf_token %}

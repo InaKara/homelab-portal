@@ -28,3 +28,9 @@ def services(request):
 def apps(request):
     """Open configured applications from the signed-in portal."""
     return render(request, "dashboard/apps.html", {**snapshot_context(), "page": "apps"})
+
+
+@login_required
+def events(request):
+    """Show recent operational events without raw logs."""
+    return render(request, "dashboard/events.html", {**snapshot_context(), "page": "events"})

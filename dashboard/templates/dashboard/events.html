@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load tz %}
+{% block title %}Events | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading">
+    <h1>Events</h1>
+    <span class="sample-label{% if snapshot_stale %} state-warn{% endif %}">{{ source_label }}</span>
+    {% if collected_at %}
+    <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
+    {% endif %}
+  </div>
+  {% if events %}
+  <ul class="service-list">
+    {% for event in events %}
+    <li class="panel service-card">
+      <div class="service-heading">
+        <h2>{{ event.label }}</h2>
+        {% if event.kind == 'update_failed' %}<span class="state state-warn">Failed</span>{% endif %}
+      </div>
+      <p class="snapshot-time"><time datetime="{{ event.at|utc|date:'c' }}">{{ event.at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
+      {% if event.revision %}<p class="service-runbook">Commit <code>{{ event.revision }}</code></p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="source-message">
+  {% if not update_history_available %}Portal update history is unavailable.
+  {% elif not update_failure_recorded %}No portal update failure in the available journal history.{% endif %}
+  </p>
+</main>
+{% endblock %}

@@ -213,3 +213,34 @@ class AppsTests(TestCase):
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 response = self.client.get(reverse("apps"))
         self.assertContains(response, "No app links are available from the host snapshot.")
+
+
+
+@override_settings(STATUS_SNAPSHOT_FILE="")
+class EventsTests(TestCase):
+    def test_guest_must_sign_in(self):
+        self.assertRedirects(self.client.get(reverse("events")), "/login/?next=/events/")
+
+    def test_event_history_shows_recognized_events_only(self):
+        self.client.force_login(get_user_model().objects.create_user(username="events-reader"))
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            now = datetime.now(timezone.utc)
+            path.write_text(json.dumps({
+                "schema_version": 1, "collected_at": now.isoformat(),
+                "metrics": {}, "services": {},
+                "events": {"update_history_available": True, "items": [
+                    {"kind": "boot", "at": (now - timedelta(hours=2)).isoformat()},
+                    {"kind": "deployment", "at": now.isoformat(), "revision": "a" * 40},
+                    {"kind": "update_failed", "at": (now - timedelta(minutes=5)).isoformat(),
+                     "message": "A raw message should never appear"},
+                    {"kind": "arbitrary_log", "at": now.isoformat(), "message": "Untrusted event"},
+                ]},
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("events"))
+        for label in ("Latest device boot", "Latest successful portal deployment",
+                      "Latest recorded portal update failure", "aaaaaaa"):
+            self.assertContains(response, label)
+        self.assertNotContains(response, "A raw message should never appear")
+        self.assertNotContains(response, "Untrusted event")

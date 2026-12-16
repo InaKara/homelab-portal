@@ -1,6 +1,7 @@
 """Read and render a host-generated status snapshot."""
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -151,6 +152,46 @@ def inventory_context(raw_inventory):
     }
 
 
+EVENT_LABELS = {
+    "boot": "Latest device boot",
+    "deployment": "Latest successful portal deployment",
+    "update_failed": "Latest recorded portal update failure",
+}
+
+
+def event_context(raw):
+    """Render a fixed set of event types from the host snapshot."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
+        return {"events": (), "update_history_available": False}
+    events = []
+    for item in raw["items"]:
+        if not isinstance(item, dict):
+            continue
+        kind = item.get("kind")
+        if not isinstance(kind, str) or kind not in EVENT_LABELS:
+            continue
+        try:
+            at = datetime.fromisoformat(item["at"])
+            if at.utcoffset() is None:
+                continue
+        except (KeyError, TypeError, ValueError):
+            continue
+        revision = item.get("revision")
+        events.append({
+            "label": EVENT_LABELS[kind],
+            "kind": kind,
+            "at": at,
+            "revision": revision[:7] if kind == "deployment" and isinstance(revision, str)
+            and re.fullmatch(r"[a-f0-9]{40}", revision) else "",
+        })
+    events.sort(key=lambda event: event["at"], reverse=True)
+    return {
+        "events": events,
+        "update_history_available": raw.get("update_history_available") is True,
+        "update_failure_recorded": any(event["kind"] == "update_failed" for event in events),
+    }
+
+
 def overview_context(snapshot_path):
     """Use samples for demo mode and show unavailability for a failed snapshot."""
     if snapshot_path is None:
@@ -185,4 +226,5 @@ def overview_context(snapshot_path):
         "metrics": display_metrics(metrics),
         "containers": display_containers(snapshot.get("containers")),
         **inventory_context(snapshot.get("service_inventory")),
+        **event_context(snapshot.get("events")),
     }

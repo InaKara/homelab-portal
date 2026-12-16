@@ -25,6 +25,11 @@ button, input { font: inherit; }
 .topbar-inner { flex-wrap: wrap; gap: .65rem; padding-block: .5rem; }
 .topbar-nav a { color: var(--muted); text-decoration: none; }
 .topbar-nav a:hover, .topbar-nav a[aria-current="page"] { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.section-header, .service-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .65rem; }
+.section-header { justify-content: space-between; margin-bottom: .85rem; }
+.section-header h2 { margin: 0; }
+.section-header a { color: var(--accent); }
+.service-alerts { margin: .65rem 0 0; padding-inline-start: 1.25rem; }
 .service-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; padding: 0; margin: 0; list-style: none; }
 .service-card { min-width: 0; padding: 1rem; }
 .service-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; justify-content: space-between; margin-bottom: .5rem; }

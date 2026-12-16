@@ -19,6 +19,7 @@
         <span class="state state-{{ service.tone }}">{{ service.state }}</span>
       </div>
       <p>{{ service.purpose }}</p>
+      {% if service.detail %}<p class="service-location">{{ service.detail }}</p>{% endif %}
       <p class="service-location">{{ service.location }}</p>
       <p class="service-runbook">Runbook in the homelab workspace <code>{{ service.runbook }}</code></p>
     </li>

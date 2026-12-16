@@ -45,7 +45,12 @@ class OverviewTests(TestCase):
                 "schema_version": 1,
                 "collected_at": captured.isoformat(),
                 "metrics": {"battery_percent": 71, "cpu_temperature_c": 41},
-                "services": {"docker": "active", "heartbeat": "inactive"},
+                "services": {"docker": "active", "heartbeat": "active"},
+                "service_inventory": [{
+                    "name": "Heartbeat timer", "purpose": "Sends liveness pings.",
+                    "location": "Test host", "runbook": "procedures/heartbeat.md",
+                    "state": "inactive",
+                }],
                 "containers": [{
                     "name": "sample-worker",
                     "cpu": "1.25%",
@@ -131,11 +136,15 @@ class ServicesTests(TestCase):
             }), encoding="utf-8")
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 response = self.client.get(reverse("services"))
+                overview = self.client.get(reverse("overview"))
         for label in (
             "Stale snapshot", "Sample stopped service", "Stopped",
             "Sample missing service", "Not found", "procedures/sample.md",
         ):
             self.assertContains(response, label)
+        for label in ("2 tracked", "2 need attention", "Sample stopped service", "Sample missing service"):
+            self.assertContains(overview, label)
+        self.assertNotContains(overview, "procedures/sample.md")
 
     def test_legacy_snapshot_without_inventory_is_explicit(self):
         self.client.force_login(self.account)
@@ -148,5 +157,6 @@ class ServicesTests(TestCase):
                 "services": {},
             }), encoding="utf-8")
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
-                response = self.client.get(reverse("services"))
-        self.assertContains(response, "The host service inventory is unavailable.")
+                for page in ("overview", "services"):
+                    response = self.client.get(reverse(page))
+                    self.assertContains(response, "The host service inventory is unavailable.")

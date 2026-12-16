@@ -12,10 +12,16 @@ OVERVIEW = {
     "containers": (
         {"name": "sample-web", "cpu": "0.12%", "memory_used": "26 MiB", "memory_limit": "256 MiB"},
     ),
-    "services": (
-        {"name": "Web proxy", "kind": "Container", "state": "Running", "tone": "good"},
-        {"name": "Secure shell", "kind": "System service", "state": "Running", "tone": "good"},
-        {"name": "Heartbeat", "kind": "Scheduled job", "state": "Scheduled", "tone": "info"},
-        {"name": "Network storage", "kind": "External dependency", "state": "Unavailable", "tone": "warn"},
-    ),
+    "service_inventory": [
+        {
+            "name": "Sample web proxy", "location": "Sample host",
+            "purpose": "Routes requests to the sample application.",
+            "state": "running", "runbook": "procedures/sample-proxy.md",
+        },
+        {
+            "name": "Sample backup", "location": "Sample host",
+            "purpose": "Copies sample files to storage.",
+            "state": "failed", "runbook": "procedures/sample-backup.md",
+        },
+    ],
 }

@@ -8,20 +8,6 @@ from dashboard.sample_data import OVERVIEW
 
 GIB = 1024**3
 STALE_AFTER = timedelta(minutes=3)
-SERVICES = (
-    ("lan_ssh", "LAN SSH", "System socket"),
-    ("tailscale_ssh", "Tailscale SSH", "System socket"),
-    ("docker", "Docker", "System service"),
-    ("heartbeat", "Heartbeat timer", "Scheduled job"),
-)
-STATES = {
-    "active": ("Active", "good"),
-    "inactive": ("Inactive", "warn"),
-    "failed": ("Failed", "warn"),
-    "activating": ("Activating", "info"),
-    "deactivating": ("Deactivating", "info"),
-    "reloading": ("Reloading", "info"),
-}
 
 
 def number(metrics, key, *, minimum=0, maximum=10**16):
@@ -66,17 +52,6 @@ def display_metrics(metrics):
     ]
 
 
-def display_services(services):
-    rows = []
-    for key, name, kind in SERVICES:
-        raw = services.get(key)
-        if not isinstance(raw, str):
-            raw = ""
-        state, tone = STATES.get(raw, ("Unknown", "info"))
-        rows.append({"name": name, "kind": kind, "state": state, "tone": tone})
-    return rows
-
-
 def display_containers(containers):
     if not isinstance(containers, list):
         return None
@@ -93,7 +68,14 @@ def display_containers(containers):
 
 
 INVENTORY_STATES = {
-    **STATES,
+    "active": ("Active", "good"),
+    "inactive": ("Inactive", "warn"),
+    "failed": ("Failed", "warn"),
+    "activating": ("Activating", "info"),
+    "deactivating": ("Deactivating", "info"),
+    "reloading": ("Reloading", "info"),
+    "mounted": ("Mounted", "good"),
+    "on_demand": ("Ready on demand", "good"),
     "running": ("Running", "good"),
     "healthy": ("Healthy", "good"),
     "unhealthy": ("Unhealthy", "warn"),
@@ -121,6 +103,8 @@ def display_inventory(inventory):
         ):
             continue
         row = {key: item[key] for key in fields}
+        if isinstance(item.get("detail"), str):
+            row["detail"] = item["detail"]
         raw = item.get("state")
         state, tone = INVENTORY_STATES.get(
             raw if isinstance(raw, str) else "", ("Unknown", "info"),
@@ -129,10 +113,30 @@ def display_inventory(inventory):
     return rows
 
 
+def inventory_context(raw_inventory):
+    """Build the overview and detail views from the same observations."""
+    rows = display_inventory(raw_inventory)
+    if rows is None:
+        return {"service_inventory": None, "service_summary": None}
+    attention = [row for row in rows if row["tone"] == "warn"]
+    operational = sum(row["tone"] == "good" for row in rows)
+    return {
+        "service_inventory": rows,
+        "service_summary": {
+            "total": len(rows),
+            "operational": operational,
+            "attention": len(attention),
+            "unconfirmed": len(rows) - operational - len(attention),
+            "alerts": attention[:5],
+        },
+    }
+
+
 def overview_context(snapshot_path):
     """Use samples for demo mode and show unavailability for a failed snapshot."""
     if snapshot_path is None:
-        return {**OVERVIEW, "source_label": "Sample data"}
+        return {**OVERVIEW, "source_label": "Sample data",
+                **inventory_context(OVERVIEW["service_inventory"])}
     try:
         snapshot = json.loads(snapshot_path.read_text(encoding="utf-8-sig"))
         if not isinstance(snapshot, dict) or type(snapshot.get("schema_version")) is not int:
@@ -151,7 +155,7 @@ def overview_context(snapshot_path):
             "source_label": "Snapshot unavailable",
             "source_message": "No valid device snapshot is available.",
             "metrics": (),
-            "services": (),
+            **inventory_context(None),
         }
     collected = collected.astimezone(timezone.utc)
     stale = datetime.now(timezone.utc) - collected > STALE_AFTER
@@ -160,7 +164,6 @@ def overview_context(snapshot_path):
         "snapshot_stale": stale,
         "collected_at": collected,
         "metrics": display_metrics(metrics),
-        "services": display_services(services),
         "containers": display_containers(snapshot.get("containers")),
-        "service_inventory": display_inventory(snapshot.get("service_inventory")),
+        **inventory_context(snapshot.get("service_inventory")),
     }

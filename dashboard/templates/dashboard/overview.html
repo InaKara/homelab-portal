@@ -26,21 +26,29 @@
     </dl>
   </section>
   <section aria-labelledby="services-title">
-    <h2 id="services-title">Services</h2>
-    <div class="panel table-panel">
-      <table aria-labelledby="services-title">
-        <thead><tr><th scope="col">Service</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-          {% for service in services %}
-            <tr>
-              <th scope="row">{{ service.name }}</th>
-              <td>{{ service.kind }}</td>
-              <td><span class="state state-{{ service.tone }}">{{ service.state }}</span></td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="section-header">
+      <h2 id="services-title">Services</h2>
+      <a href="{% url 'services' %}">View all services</a>
     </div>
+    {% if service_summary and service_summary.total %}
+    <div class="panel source-message">
+      <p class="service-summary">
+        <span>{{ service_summary.total }} tracked</span>
+        <span class="state state-good">{{ service_summary.operational }} operational</span>
+        <span class="state{% if service_summary.attention %} state-warn{% else %} state-info{% endif %}">{{ service_summary.attention }} need attention</span>
+        {% if service_summary.unconfirmed %}<span class="state state-info">{{ service_summary.unconfirmed }} unknown or changing</span>{% endif %}
+      </p>
+      {% if service_summary.alerts %}
+      <ul class="service-alerts">
+        {% for service in service_summary.alerts %}
+        <li><strong>{{ service.name }}</strong> · {{ service.state }}{% if service.detail %} · {{ service.detail }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="panel source-message">The host service inventory is unavailable.</p>
+    {% endif %}
   </section>
   <section aria-labelledby="containers-title">
     <h2 id="containers-title">Docker containers</h2>

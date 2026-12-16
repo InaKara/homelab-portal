@@ -92,6 +92,43 @@ def display_containers(containers):
     ]
 
 
+INVENTORY_STATES = {
+    **STATES,
+    "running": ("Running", "good"),
+    "healthy": ("Healthy", "good"),
+    "unhealthy": ("Unhealthy", "warn"),
+    "missing": ("Not found", "warn"),
+    "exited": ("Stopped", "warn"),
+    "dead": ("Dead", "warn"),
+    "paused": ("Paused", "warn"),
+    "restarting": ("Restarting", "warn"),
+    "created": ("Created", "info"),
+    "starting": ("Starting", "info"),
+    "mixed": ("Mixed", "warn"),
+}
+
+
+def display_inventory(inventory):
+    """Render the optional host inventory from a version 1 snapshot."""
+    if not isinstance(inventory, list):
+        return None
+
+    fields = ("name", "purpose", "location", "runbook")
+    rows = []
+    for item in inventory:
+        if not isinstance(item, dict) or not all(
+            isinstance(item.get(key), str) and item[key] for key in fields
+        ):
+            continue
+        row = {key: item[key] for key in fields}
+        raw = item.get("state")
+        state, tone = INVENTORY_STATES.get(
+            raw if isinstance(raw, str) else "", ("Unknown", "info"),
+        )
+        rows.append({**row, "state": state, "tone": tone})
+    return rows
+
+
 def overview_context(snapshot_path):
     """Use samples for demo mode and show unavailability for a failed snapshot."""
     if snapshot_path is None:
@@ -125,4 +162,5 @@ def overview_context(snapshot_path):
         "metrics": display_metrics(metrics),
         "services": display_services(services),
         "containers": display_containers(snapshot.get("containers")),
+        "service_inventory": display_inventory(snapshot.get("service_inventory")),
     }

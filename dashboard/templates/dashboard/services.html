@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load tz %}
+{% block title %}Services | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading">
+    <h1>Services</h1>
+    <span class="sample-label{% if snapshot_stale %} state-warn{% endif %}">{{ source_label }}</span>
+    {% if collected_at %}
+      <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
+    {% endif %}
+  </div>
+  {% if service_inventory %}
+  <ul class="service-list">
+    {% for service in service_inventory %}
+    <li class="panel service-card">
+      <div class="service-heading">
+        <h2>{{ service.name }}</h2>
+        <span class="state state-{{ service.tone }}">{{ service.state }}</span>
+      </div>
+      <p>{{ service.purpose }}</p>
+      <p class="service-location">{{ service.location }}</p>
+      <p class="service-runbook">Runbook in the homelab workspace <code>{{ service.runbook }}</code></p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="panel source-message">The host service inventory is unavailable.</p>
+  {% endif %}
+</main>
+{% endblock %}

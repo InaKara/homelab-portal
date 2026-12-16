@@ -7,8 +7,18 @@ from django.shortcuts import render
 from dashboard.status_snapshot import overview_context
 
 
+def snapshot_context():
+    path = settings.BASE_DIR / settings.STATUS_SNAPSHOT_FILE if settings.STATUS_SNAPSHOT_FILE else None
+    return overview_context(path)
+
+
 @login_required
 def overview(request):
     """Show device readings and service states."""
-    path = settings.BASE_DIR / settings.STATUS_SNAPSHOT_FILE if settings.STATUS_SNAPSHOT_FILE else None
-    return render(request, "dashboard/overview.html", overview_context(path))
+    return render(request, "dashboard/overview.html", {**snapshot_context(), "page": "overview"})
+
+
+@login_required
+def services(request):
+    """Show the inventory and the last observed local state."""
+    return render(request, "dashboard/services.html", {**snapshot_context(), "page": "services"})

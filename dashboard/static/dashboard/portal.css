@@ -21,6 +21,16 @@ button, input { font: inherit; }
 .topbar { background: var(--panel); border-bottom: 1px solid var(--border); }
 .topbar-inner { display: flex; justify-content: space-between; align-items: center; min-height: 4.25rem; }
 .wordmark { font-weight: 720; letter-spacing: -.025em; text-decoration: none; }
+.topbar-actions, .topbar-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.topbar-inner { flex-wrap: wrap; gap: .65rem; padding-block: .5rem; }
+.topbar-nav a { color: var(--muted); text-decoration: none; }
+.topbar-nav a:hover, .topbar-nav a[aria-current="page"] { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+.service-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; padding: 0; margin: 0; list-style: none; }
+.service-card { min-width: 0; padding: 1rem; }
+.service-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; justify-content: space-between; margin-bottom: .5rem; }
+.service-heading h2 { margin: 0; }
+.service-location, .service-runbook { margin-top: .5rem; color: var(--muted); font-size: .9rem; }
+.service-runbook code { display: block; overflow-wrap: anywhere; }
 .overview { padding-block: 2.5rem 4rem; }
 .page-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 2rem; }
 h1, h2, p { margin: 0; }

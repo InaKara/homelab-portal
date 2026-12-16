@@ -98,3 +98,55 @@ class OverviewTests(TestCase):
                         self.assertContains(response, "Snapshot unavailable")
                         self.assertNotContains(response, "Sample data")
 
+
+
+
+@override_settings(STATUS_SNAPSHOT_FILE="")
+class ServicesTests(TestCase):
+    def setUp(self):
+        self.account = get_user_model().objects.create_user(username="service-reader")
+
+    def test_guest_cannot_read_the_service_inventory(self):
+        response = self.client.get(reverse("services"))
+        self.assertRedirects(response, "/login/?next=/services/")
+
+    def test_stale_snapshot_keeps_stopped_and_missing_entries(self):
+        self.client.force_login(self.account)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            row = {
+                "purpose": "Runs the sample service.",
+                "location": "Test host",
+                "runbook": "procedures/sample.md",
+            }
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": (datetime.now(timezone.utc) - timedelta(minutes=4)).isoformat(),
+                "metrics": {},
+                "services": {},
+                "service_inventory": [
+                    {**row, "name": "Sample stopped service", "state": "exited"},
+                    {**row, "name": "Sample missing service", "state": "missing"},
+                ],
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("services"))
+        for label in (
+            "Stale snapshot", "Sample stopped service", "Stopped",
+            "Sample missing service", "Not found", "procedures/sample.md",
+        ):
+            self.assertContains(response, label)
+
+    def test_legacy_snapshot_without_inventory_is_explicit(self):
+        self.client.force_login(self.account)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "metrics": {},
+                "services": {},
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("services"))
+        self.assertContains(response, "The host service inventory is unavailable.")

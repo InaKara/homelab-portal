@@ -1,12 +1,6 @@
 {% extends 'base.html' %}
 {% load tz %}
 {% block title %}Overview | Homelab{% endblock %}
-{% block header_actions %}
-<form action="{% url 'logout' %}" method="post">
-  {% csrf_token %}
-  <button type="submit" class="button">Sign out</button>
-</form>
-{% endblock %}
 {% block content %}
 <main class="shell overview">
   <div class="page-heading">

@@ -229,7 +229,11 @@ class EventsTests(TestCase):
             path.write_text(json.dumps({
                 "schema_version": 1, "collected_at": now.isoformat(),
                 "metrics": {}, "services": {},
-                "events": {"update_history_available": True, "items": [
+                "events": {"update_history_available": True, "jobs": [{
+                    "job": "heartbeat", "attempt": {"at": now.isoformat(), "result": "success"},
+                    "success": {"at": now.isoformat(), "result": "success"},
+                    "failure": {"at": (now - timedelta(hours=1)).isoformat(), "result": "timeout"},
+                }], "items": [
                     {"kind": "boot", "at": (now - timedelta(hours=2)).isoformat()},
                     {"kind": "deployment", "at": now.isoformat(), "revision": "a" * 40},
                     {"kind": "update_failed", "at": (now - timedelta(minutes=5)).isoformat(),
@@ -244,6 +248,8 @@ class EventsTests(TestCase):
             self.assertContains(response, label)
         self.assertNotContains(response, "A raw message should never appear")
         self.assertNotContains(response, "Untrusted event")
+        for label in ("Scheduled jobs", "Latest completed run", "Succeeded", "Last failure", "Timed out"):
+            self.assertContains(response, label)
 
 
 

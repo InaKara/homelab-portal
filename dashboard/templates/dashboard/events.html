@@ -28,5 +28,25 @@
   {% if not update_history_available %}Portal update history is unavailable.
   {% elif not update_failure_recorded %}No portal update failure in the available journal history.{% endif %}
   </p>
+  <section aria-labelledby="job-history-heading">
+    <h2 id="job-history-heading">Scheduled jobs</h2>
+    {% if job_history %}
+    <ul class="service-list">
+      {% for job in job_history %}
+      <li class="panel service-card">
+        <h2>{{ job.name }}</h2>
+        <p>Latest completed run</p>
+        <p class="snapshot-time">{% if job.attempt %}{{ job.attempt.result }} · <time datetime="{{ job.attempt.at|utc|date:'c' }}">{{ job.attempt.at|utc|date:"Y-m-d H:i:s" }} UTC</time>{% else %}Unavailable{% endif %}</p>
+        <p class="service-location">Last success</p>
+        <p class="snapshot-time">{% if job.success %}<time datetime="{{ job.success.at|utc|date:'c' }}">{{ job.success.at|utc|date:"Y-m-d H:i:s" }} UTC</time>{% else %}Unavailable{% endif %}</p>
+        <p class="service-location">Last failure</p>
+        <p class="snapshot-time">{% if job.failure %}{{ job.failure.result }} · <time datetime="{{ job.failure.at|utc|date:'c' }}">{{ job.failure.at|utc|date:"Y-m-d H:i:s" }} UTC</time>{% else %}No failure in the available history{% endif %}</p>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="panel source-message">Scheduled job history is unavailable.</p>
+    {% endif %}
+  </section>
 </main>
 {% endblock %}

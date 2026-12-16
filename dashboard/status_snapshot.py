@@ -159,6 +159,42 @@ EVENT_LABELS = {
 }
 
 
+JOB_LABELS = {"portal_updater": "Portal update check", "heartbeat": "Heartbeat"}
+JOB_RESULTS = {
+    "success": "Succeeded", "failed": "Failed",
+    "timeout": "Timed out", "dependency": "Dependency failed",
+}
+
+
+def job_history(raw):
+    if not isinstance(raw, list):
+        return None
+    jobs = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        key = item.get("job")
+        if not isinstance(key, str) or key not in JOB_LABELS:
+            continue
+        job = {"name": JOB_LABELS[key]}
+        for field in ("attempt", "success", "failure"):
+            outcome = item.get(field)
+            if not isinstance(outcome, dict):
+                continue
+            result = outcome.get("result")
+            if not isinstance(result, str) or result not in JOB_RESULTS:
+                continue
+            try:
+                at = datetime.fromisoformat(outcome["at"])
+                if at.utcoffset() is None:
+                    continue
+            except (KeyError, TypeError, ValueError):
+                continue
+            job[field] = {"at": at, "result": JOB_RESULTS[result]}
+        jobs.append(job)
+    return jobs
+
+
 def event_context(raw):
     """Render a fixed set of event types from the host snapshot."""
     if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
@@ -189,6 +225,7 @@ def event_context(raw):
         "events": events,
         "update_history_available": raw.get("update_history_available") is True,
         "update_failure_recorded": any(event["kind"] == "update_failed" for event in events),
+        "job_history": job_history(raw.get("jobs")),
     }
 
 

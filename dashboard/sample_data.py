@@ -17,6 +17,7 @@ OVERVIEW = {
             "name": "Sample web proxy", "location": "Sample host",
             "purpose": "Routes requests to the sample application.",
             "state": "running", "runbook": "procedures/sample-proxy.md",
+            "app_url": "https://sample.invalid/", "app_access": "Example address",
         },
         {
             "name": "Sample backup", "location": "Sample host",

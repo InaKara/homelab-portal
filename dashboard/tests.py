@@ -160,3 +160,56 @@ class ServicesTests(TestCase):
                 for page in ("overview", "services"):
                     response = self.client.get(reverse(page))
                     self.assertContains(response, "The host service inventory is unavailable.")
+
+
+
+@override_settings(STATUS_SNAPSHOT_FILE="")
+class AppsTests(TestCase):
+    def test_guest_cannot_read_application_links(self):
+        self.assertRedirects(self.client.get(reverse("apps")), "/login/?next=/apps/")
+
+    def test_app_cards_use_valid_links_and_current_inventory_status(self):
+        reader = get_user_model().objects.create_user(username="app-reader")
+        self.client.force_login(reader)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            row = {
+                "location": "Test host",
+                "purpose": "Runs the sample application.",
+                "runbook": "procedures/sample.md",
+                "app_access": "Private network",
+            }
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "metrics": {},
+                "services": {},
+                "service_inventory": [
+                    {**row, "name": "Sample app", "app_url": "http://192.0.2.10:8123/", "state": "exited"},
+                    {**row, "name": "Unsafe link", "app_url": "javascript:alert(1)", "state": "running"},
+                    {**row, "name": "Embedded credentials", "app_url": "https://user:pass@example.org", "state": "running"},
+                ],
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("apps"))
+        self.assertContains(response, 'href="http://192.0.2.10:8123/"')
+        self.assertContains(response, "Open Sample app")
+        self.assertContains(response, "Private network")
+        self.assertContains(response, "Stopped")
+        self.assertNotContains(response, "Unsafe link")
+        self.assertNotContains(response, "Embedded credentials")
+
+    def test_legacy_snapshot_without_links_has_an_empty_state(self):
+        reader = get_user_model().objects.create_user(username="app-reader")
+        self.client.force_login(reader)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "metrics": {},
+                "services": {},
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                response = self.client.get(reverse("apps"))
+        self.assertContains(response, "No app links are available from the host snapshot.")

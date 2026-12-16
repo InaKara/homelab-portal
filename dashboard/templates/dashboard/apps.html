@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% load tz %}
+{% block title %}Apps | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading">
+    <h1>Apps</h1>
+    <span class="sample-label{% if snapshot_stale %} state-warn{% endif %}">{{ source_label }}</span>
+    {% if collected_at %}
+      <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
+    {% endif %}
+  </div>
+  {% if applications %}
+  <ul class="service-list">
+    {% for app in applications %}
+    <li class="panel service-card app-card">
+      <div class="service-heading">
+        <h2>{{ app.name }}</h2>
+        <span class="state state-{{ app.tone }}">{{ app.state }}</span>
+      </div>
+      <p>{{ app.purpose }}</p>
+      <p class="app-access">{{ app.app_access }}</p>
+      <a class="button button-primary app-action" href="{{ app.app_url }}" rel="noreferrer">Open {{ app.name }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="panel source-message">No app links are available from the host snapshot.</p>
+  {% endif %}
+</main>
+{% endblock %}

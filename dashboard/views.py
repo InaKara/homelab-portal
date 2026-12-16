@@ -22,3 +22,9 @@ def overview(request):
 def services(request):
     """Show the inventory and the last observed local state."""
     return render(request, "dashboard/services.html", {**snapshot_context(), "page": "services"})
+
+
+@login_required
+def apps(request):
+    """Open configured applications from the signed-in portal."""
+    return render(request, "dashboard/apps.html", {**snapshot_context(), "page": "apps"})

@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 from dashboard.sample_data import OVERVIEW
 
@@ -90,6 +91,23 @@ INVENTORY_STATES = {
 }
 
 
+def app_link(item):
+    """Allow plain HTTP(S) navigation to a host-configured destination."""
+    url = item.get("app_url")
+    access = item.get("app_access")
+    if not isinstance(url, str) or not isinstance(access, str) or not access:
+        return {}
+    if any(character.isspace() or ord(character) < 32 for character in url) or "\\" in url:
+        return {}
+    try:
+        parts = urlsplit(url)
+        if parts.scheme in {"http", "https"} and parts.hostname and parts.username is None:
+            return {"app_url": url, "app_access": access}
+    except ValueError:
+        pass
+    return {}
+
+
 def display_inventory(inventory):
     """Render the optional host inventory from a version 1 snapshot."""
     if not isinstance(inventory, list):
@@ -109,7 +127,7 @@ def display_inventory(inventory):
         state, tone = INVENTORY_STATES.get(
             raw if isinstance(raw, str) else "", ("Unknown", "info"),
         )
-        rows.append({**row, "state": state, "tone": tone})
+        rows.append({**row, "state": state, "tone": tone, **app_link(item)})
     return rows
 
 
@@ -117,11 +135,12 @@ def inventory_context(raw_inventory):
     """Build the overview and detail views from the same observations."""
     rows = display_inventory(raw_inventory)
     if rows is None:
-        return {"service_inventory": None, "service_summary": None}
+        return {"service_inventory": None, "service_summary": None, "applications": ()}
     attention = [row for row in rows if row["tone"] == "warn"]
     operational = sum(row["tone"] == "good" for row in rows)
     return {
         "service_inventory": rows,
+        "applications": [row for row in rows if "app_url" in row],
         "service_summary": {
             "total": len(rows),
             "operational": operational,

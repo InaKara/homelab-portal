@@ -291,6 +291,7 @@ class ScreenTimeoutTests(TestCase):
         member = get_user_model().objects.create_user(username="ordinary-user")
         self.client.force_login(member)
         self.assertEqual(self.client.get(reverse("screen_timeout")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("screen_timeout"), {"operation": "screen_off"}).status_code, 403)
 
         from django.test import Client
         from unittest.mock import patch
@@ -301,7 +302,24 @@ class ScreenTimeoutTests(TestCase):
             self.assertEqual(strict.post(reverse("screen_timeout"), {
                 "operation": "set", "expected": 300, "seconds": 0,
             }).status_code, 403)
+            self.assertEqual(strict.post(reverse("screen_timeout"), {"operation": "screen_on"}).status_code, 403)
             device.assert_not_called()
+
+    def test_display_buttons_send_only_explicit_power_requests(self):
+        from unittest.mock import patch
+        operator = get_user_model().objects.create_superuser(username="screen-operator")
+        self.client.force_login(operator)
+        for action in ("on", "off"):
+            with self.subTest(action=action), patch(
+                "dashboard.device_settings.device_request",
+                return_value={"current": 300, "previous": None, "screen": action},
+            ) as device:
+                page = self.client.post(reverse("screen_timeout"), {"operation": f"screen_{action}"})
+                device.assert_called_once_with(operator.pk, f"screen_{action}")
+                self.assertContains(page, f"Display turned {action}.")
+                self.assertContains(page, "Turn on")
+                self.assertContains(page, "Turn off")
+                self.assertContains(page, "300 seconds")
 
     def test_unlimited_and_undo_call_only_the_device_setting(self):
         from unittest.mock import patch

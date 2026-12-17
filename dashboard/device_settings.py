@@ -16,6 +16,7 @@ ERRORS = {
     "invalid": "Enter a whole number of seconds or select Unlimited.",
     "conflict": "The setting changed since you opened this page. Review the current value and try again.",
     "busy": "The device is applying another change. Try again shortly.",
+    "screen_failed": "The display did not reach the requested state.",
     "unavailable": "The screen timeout is unavailable.",
     "apply_failed": "The change failed and the previous setting was restored.",
     "rollback_failed": "The change failed and the previous setting could not be reapplied. Check the screen button service.",
@@ -23,12 +24,14 @@ ERRORS = {
 
 
 class ScreenTimeoutForm(forms.Form):
-    operation = forms.ChoiceField(choices=((key, key) for key in ("set", "undo")))
-    expected = forms.IntegerField(min_value=0, max_value=MAX_SECONDS)
+    operation = forms.ChoiceField(choices=((key, key) for key in ("set", "undo", "screen_on", "screen_off")))
+    expected = forms.IntegerField(min_value=0, max_value=MAX_SECONDS, required=False)
     seconds = forms.IntegerField(min_value=0, max_value=MAX_SECONDS, required=False)
 
     def clean(self):
         data = super().clean()
+        if data.get("operation") in ("set", "undo") and data.get("expected") is None:
+            self.add_error("expected", "Refresh the current screen timeout.")
         if data.get("operation") == "set" and data.get("seconds") is None:
             self.add_error("seconds", "Enter a number of seconds.")
         return data
@@ -63,13 +66,17 @@ def screen_timeout(request):
         if form.is_valid():
             data = form.cleaned_data.copy()
             operation = data.pop("operation")
-            current = device_request(request.user.pk, operation, **data)
+            fields = {} if operation in ("screen_on", "screen_off") else data
+            current = device_request(request.user.pk, operation, **fields)
             if "error" in current:
                 feedback = ERRORS.get(current["error"], ERRORS["unavailable"])
                 current = None
             else:
                 changed = True
-                feedback = "Screen timeout applied."
+                feedback = {
+                    "screen_on": "Display turned on.",
+                    "screen_off": "Display turned off.",
+                }.get(operation, "Screen timeout applied.")
         else:
             feedback = ERRORS["invalid"]
 

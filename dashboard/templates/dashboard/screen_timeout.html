@@ -1,11 +1,25 @@
 {% extends 'base.html' %}
-{% block title %}Screen timeout | Homelab{% endblock %}
+{% block title %}Screen | Homelab{% endblock %}
 {% block content %}
 <main class="shell overview">
-  <div class="page-heading"><h1>Screen timeout</h1></div>
+  <div class="page-heading"><h1>Screen</h1></div>
   <div class="panel source-message">
     {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
     {% if not device.error %}
+    <h2>Display power</h2>
+    {% if device.screen %}
+    <p>Display is <strong>{{ device.screen }}</strong>.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="topbar-actions">
+        <button class="button button-primary" type="submit" name="operation" value="screen_on">Turn on</button>
+        <button class="button" type="submit" name="operation" value="screen_off">Turn off</button>
+      </div>
+    </form>
+    {% else %}
+    <p>Display status is unavailable.</p>
+    {% endif %}
+    <h2>Automatic timeout</h2>
     <p>Current setting <strong>{% if device.current == 0 %}Unlimited{% else %}{{ device.current }} seconds{% endif %}</strong></p>
     <p class="metric-detail">Applying a change restarts the display timer if the screen is on.</p>
     <form class="login-form" method="post">

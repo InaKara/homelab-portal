@@ -199,6 +199,29 @@ class AppsTests(TestCase):
         self.assertNotContains(response, "Unsafe link")
         self.assertNotContains(response, "Embedded credentials")
 
+    def test_only_the_operator_sees_the_ssh_command(self):
+        users = get_user_model().objects
+        reader = users.create_user(username="app-reader")
+        operator = users.create_superuser(username="app-operator")
+        command = "ssh operator@example.test"
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "metrics": {},
+                "services": {},
+                "ssh_command": command,
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                self.assertRedirects(self.client.get(reverse("apps")), "/login/?next=/apps/")
+                self.client.force_login(reader)
+                self.assertNotContains(self.client.get(reverse("apps")), command)
+                self.client.force_login(operator)
+                page = self.client.get(reverse("apps"))
+                self.assertContains(page, "SSH access")
+                self.assertContains(page, command)
+
     def test_legacy_snapshot_without_links_has_an_empty_state(self):
         reader = get_user_model().objects.create_user(username="app-reader")
         self.client.force_login(reader)

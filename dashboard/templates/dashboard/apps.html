@@ -10,7 +10,7 @@
       <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
     {% endif %}
   </div>
-  {% if applications %}
+  {% if applications or ssh_command and user.is_superuser %}
   <ul class="service-list">
     {% for app in applications %}
     <li class="panel service-card app-card">
@@ -23,6 +23,13 @@
       <a class="button button-primary app-action" href="{{ app.app_url }}" rel="noreferrer">Open {{ app.name }}</a>
     </li>
     {% endfor %}
+    {% if user.is_superuser and ssh_command %}
+    <li class="panel service-card app-card">
+      <div class="service-heading"><h2>SSH access</h2></div>
+      <p>Run this command in PowerShell from the homelab checkout while connected to Tailscale.</p>
+      <code class="app-command">{{ ssh_command }}</code>
+    </li>
+    {% endif %}
   </ul>
   {% else %}
     <p class="panel source-message">No app links are available from the host snapshot.</p>

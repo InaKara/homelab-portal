@@ -272,7 +272,11 @@ def overview_context(snapshot_path):
         }
     collected = collected.astimezone(timezone.utc)
     stale = datetime.now(timezone.utc) - collected > STALE_AFTER
+    ssh_command = snapshot.get("ssh_command")
+    if not isinstance(ssh_command, str) or len(ssh_command) > 180 or not ssh_command.isprintable():
+        ssh_command = ""
     return {
+        "ssh_command": ssh_command,
         "source_label": "Stale snapshot" if stale else "Device snapshot",
         "snapshot_stale": stale,
         "collected_at": collected,

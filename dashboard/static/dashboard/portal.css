@@ -35,6 +35,7 @@ button, input { font: inherit; }
 .app-card { display: flex; flex-direction: column; gap: .55rem; }
 .app-card .service-heading { margin: 0; }
 .app-access { color: var(--muted); font-size: .9rem; }
+.app-command { user-select: all; overflow-wrap: anywhere; padding: .55rem .65rem; border: 1px solid var(--border); border-radius: .5rem; }
 .button.app-action {
   align-self: flex-start;
   display: inline-flex;

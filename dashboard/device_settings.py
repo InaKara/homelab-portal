@@ -1,4 +1,4 @@
-"""The operator-only screen timeout and its local device connection."""
+"""Operator-only settings over the local device socket."""
 
 import json
 import socket
@@ -37,6 +37,29 @@ class ScreenTimeoutForm(forms.Form):
         return data
 
 
+class ChargeLimitsForm(forms.Form):
+    start = forms.IntegerField(min_value=0, max_value=100, label="Start charging (%)")
+    stop = forms.IntegerField(min_value=0, max_value=100, label="Stop charging (%)")
+    expected_start = forms.IntegerField(min_value=0, max_value=100, widget=forms.HiddenInput)
+    expected_stop = forms.IntegerField(min_value=0, max_value=100, widget=forms.HiddenInput)
+    saved_start = forms.IntegerField(min_value=0, max_value=100, widget=forms.HiddenInput)
+    saved_stop = forms.IntegerField(min_value=0, max_value=100, widget=forms.HiddenInput)
+
+    def __init__(self, *args, bounds, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in ("start", "stop"):
+            self.fields[field] = forms.IntegerField(
+                min_value=bounds[f"{field}_min"], max_value=bounds[f"{field}_max"],
+                label=self.fields[field].label,
+            )
+
+    def clean(self):
+        data = super().clean()
+        if "start" in data and "stop" in data and data["start"] >= data["stop"]:
+            self.add_error("stop", "Stop charging must be higher than start charging.")
+        return data
+
+
 def device_request(actor, operation, **fields):
     """Send only the whitelisted request to the host-owned Unix socket."""
     try:
@@ -46,11 +69,25 @@ def device_request(actor, operation, **fields):
             connection.sendall(json.dumps({"actor": actor, "operation": operation, **fields}).encode() + b"\n")
             with connection.makefile("rb") as stream:
                 response = json.loads(stream.readline(2049))
-        if isinstance(response, dict) and ("error" in response or type(response.get("current")) is int):
-            return response
+        if isinstance(response, dict):
+            if "error" in response:
+                return response
+            if operation in ("charge_read", "charge_set"):
+                if valid_charge_reply(response):
+                    return response
+            elif type(response.get("current")) is int:
+                return response
     except (OSError, ValueError):
         pass
     return {"error": "unavailable"}
+
+
+def valid_charge_reply(response):
+    for key in ("current", "saved"):
+        pair = response.get(key)
+        if not isinstance(pair, dict) or any(type(pair.get(field)) is not int for field in ("start", "stop")):
+            return False
+    return all(type(response.get(key)) is int for key in ("start_min", "start_max", "stop_min", "stop_max"))
 
 
 @login_required
@@ -87,4 +124,44 @@ def screen_timeout(request):
     return render(request, "dashboard/screen_timeout.html", {
         "page": "settings", "device": current, "feedback": feedback, "changed": changed,
         "max_seconds": MAX_SECONDS,
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def charge_limits(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    device = device_request(request.user.pk, "charge_read")
+    form = feedback = None
+    changed = False
+    if valid_charge_reply(device):
+        if request.method == "POST":
+            form = ChargeLimitsForm(request.POST, bounds=device)
+            if form.is_valid():
+                result = device_request(request.user.pk, "charge_set", **form.cleaned_data)
+                if valid_charge_reply(result):
+                    device = result
+                    changed = True
+                    feedback = "Charge limits applied and saved."
+                    form = None
+                else:
+                    key = result.get("error")
+                    feedback = {
+                        "invalid": "The charger does not support these limits.",
+                        "rollback_failed": "The previous limits could not be restored. Check the device.",
+                        "unavailable": "Could not verify the change. Check the current limits before trying again.",
+                    }.get(key, ERRORS.get(key, "Could not apply the charge limits."))
+                    device = device_request(request.user.pk, "charge_read")
+                    if key == "conflict":
+                        form = None
+        if form is None and valid_charge_reply(device):
+            form = ChargeLimitsForm(bounds=device, initial={
+                **device["current"],
+                "expected_start": device["current"]["start"], "expected_stop": device["current"]["stop"],
+                "saved_start": device["saved"]["start"], "saved_stop": device["saved"]["stop"],
+            })
+    return render(request, "dashboard/charge_limits.html", {
+        "page": "settings", "device": device, "form": form if valid_charge_reply(device) else None,
+        "feedback": feedback, "changed": changed,
     })

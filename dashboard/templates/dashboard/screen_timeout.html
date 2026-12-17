@@ -2,7 +2,12 @@
 {% block title %}Screen | Homelab{% endblock %}
 {% block content %}
 <main class="shell overview">
-  <div class="page-heading"><h1>Screen</h1></div>
+  <div class="page-heading">
+    <h1>Screen</h1>
+    <nav class="topbar-actions" aria-label="Device settings">
+      <a class="button" href="{% url 'charge_limits' %}">Battery settings</a>
+    </nav>
+  </div>
   <div class="panel source-message">
     {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
     {% if not device.error %}

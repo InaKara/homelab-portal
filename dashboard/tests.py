@@ -5,9 +5,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
+from unittest.mock import call, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 
@@ -333,3 +334,49 @@ class ScreenTimeoutTests(TestCase):
             response = self.client.post(reverse("screen_timeout"), {"operation": "undo", "expected": 0})
             device.assert_called_once_with(operator.pk, "undo", expected=0, seconds=None)
             self.assertContains(response, "300 seconds")
+
+
+class ChargeLimitsTests(TestCase):
+    current = {
+        "current": {"start": 60, "stop": 70}, "saved": {"start": 60, "stop": 70},
+        "start_min": 20, "start_max": 95, "stop_min": 40, "stop_max": 100,
+        "capacity": 69, "adapter_online": 1, "charge_enabled": 0,
+    }
+    expected = {"expected_start": 60, "expected_stop": 70, "saved_start": 60, "saved_stop": 70}
+
+    def test_operator_and_csrf_are_required(self):
+        url = reverse("charge_limits")
+        self.assertRedirects(self.client.get(url), "/login/?next=/settings/battery/")
+        self.client.force_login(get_user_model().objects.create_user(username="battery-reader"))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {**self.expected, "start": 25, "stop": 40}).status_code, 403)
+
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(get_user_model().objects.create_superuser(username="battery-operator"))
+        with patch("dashboard.device_settings.device_request") as device:
+            self.assertEqual(strict.post(url, {**self.expected, "start": 25, "stop": 40}).status_code, 403)
+            device.assert_not_called()
+
+    def test_unavailable_backend_and_driver_minimum(self):
+        operator = get_user_model().objects.create_superuser(username="battery-operator")
+        self.client.force_login(operator)
+        url = reverse("charge_limits")
+        with patch("dashboard.device_settings.device_request", return_value={"error": "unavailable"}):
+            self.assertContains(self.client.get(url), "charge limits are unavailable")
+        with patch("dashboard.device_settings.device_request", return_value=self.current) as device:
+            response = self.client.post(url, {**self.expected, "start": 25, "stop": 30})
+            device.assert_called_once_with(operator.pk, "charge_read")
+            self.assertContains(response, "greater than or equal to 40")
+
+    def test_apply_sends_live_and_saved_expectations(self):
+        operator = get_user_model().objects.create_superuser(username="battery-operator")
+        self.client.force_login(operator)
+        new = {"start": 25, "stop": 40}
+        result = {**self.current, "current": new, "saved": new}
+        with patch("dashboard.device_settings.device_request", side_effect=[self.current, result]) as device:
+            response = self.client.post(reverse("charge_limits"), {**self.expected, **new})
+            self.assertEqual(device.call_args_list, [
+                call(operator.pk, "charge_read"), call(operator.pk, "charge_set", **self.expected, **new),
+            ])
+            self.assertContains(response, "Charge limits applied and saved.")
+            self.assertContains(response, "25% to 40%")

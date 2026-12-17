@@ -10,6 +10,12 @@
       <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
     {% endif %}
   </div>
+  {% if service_inventory is not None %}
+  <nav class="topbar-nav inventory-filter" aria-label="Filter services">
+    <a href="{% url 'services' %}"{% if not notifications_only %} aria-current="page"{% endif %}>All services</a>
+    <a href="{% url 'services' %}?notifications=1"{% if notifications_only %} aria-current="page"{% endif %}>Notifications</a>
+  </nav>
+  {% endif %}
   {% if service_inventory %}
   <ul class="service-list">
     {% for service in service_inventory %}
@@ -19,12 +25,17 @@
         <span class="state state-{{ service.tone }}">{{ service.state }}</span>
       </div>
       <p>{{ service.purpose }}</p>
+      {% if service.notification_channels %}
+      <p class="service-location"><span class="state state-info">Notifications</span> {{ service.notification_channels|join:", " }}</p>
+      {% endif %}
       {% if service.detail %}<p class="service-location">{{ service.detail }}</p>{% endif %}
       <p class="service-location">{{ service.location }}</p>
       <p class="service-runbook">Runbook in the homelab workspace <code>{{ service.runbook }}</code></p>
     </li>
     {% endfor %}
   </ul>
+  {% elif notifications_only and service_inventory is not None %}
+    <p class="panel source-message">No notification services are available in the host inventory.</p>
   {% else %}
     <p class="panel source-message">The host service inventory is unavailable.</p>
   {% endif %}

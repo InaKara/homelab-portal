@@ -1,7 +1,9 @@
 """Check that the pilot overview stays behind authentication."""
 
 import json
+from base64 import b64encode
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
@@ -162,6 +164,31 @@ class ServicesTests(TestCase):
                     response = self.client.get(reverse(page))
                     self.assertContains(response, "The host service inventory is unavailable.")
 
+    def test_notification_filter_shows_channels_for_configured_services(self):
+        self.client.force_login(self.account)
+        entry = {"purpose": "Sample service", "location": "Test host", "runbook": "procedures/sample.md", "state": "active"}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            path.write_text(json.dumps({
+                "schema_version": 1,
+                "collected_at": datetime.now(timezone.utc).isoformat(),
+                "metrics": {"battery_percent": 69, "battery_power_source": "adapter"},
+                "services": {},
+                "service_inventory": [
+                    {**entry, "name": "Battery monitor", "notification_channels": ["Pushover", "Email", "Pushover Emergency"]},
+                    {**entry, "name": "Device settings"},
+                ],
+            }), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                all_services = self.client.get(reverse("services"))
+                filtered = self.client.get(reverse("services"), {"notifications": "1"})
+                overview = self.client.get(reverse("overview"))
+        self.assertContains(all_services, "Device settings")
+        self.assertContains(filtered, "Battery monitor")
+        self.assertContains(filtered, "Pushover, Email, Pushover Emergency")
+        self.assertNotContains(filtered, "Device settings")
+        self.assertContains(overview, "On adapter")
+
 
 
 @override_settings(STATUS_SNAPSHOT_FILE="")
@@ -217,11 +244,17 @@ class AppsTests(TestCase):
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 self.assertRedirects(self.client.get(reverse("apps")), "/login/?next=/apps/")
                 self.client.force_login(reader)
-                self.assertNotContains(self.client.get(reverse("apps")), command)
+                reader_page = self.client.get(reverse("apps"))
+                self.assertNotContains(reader_page, command)
+                self.assertNotContains(reader_page, "copy-ssh-command")
                 self.client.force_login(operator)
                 page = self.client.get(reverse("apps"))
                 self.assertContains(page, "SSH access")
                 self.assertContains(page, command)
+                self.assertContains(page, 'id="copy-ssh-command"')
+                script = Path(__file__).with_name("static") / "dashboard" / "copy-ssh.js"
+                digest = b64encode(sha256(script.read_bytes().replace(b"\r\n", b"\n")).digest()).decode("ascii")
+                self.assertContains(page, f'integrity="sha256-{digest}"')
 
     def test_legacy_snapshot_without_links_has_an_empty_state(self):
         reader = get_user_model().objects.create_user(username="app-reader")
@@ -341,7 +374,7 @@ class ChargeLimitsTests(TestCase):
     current = {
         "current": {"start": 60, "stop": 70}, "saved": {"start": 60, "stop": 70},
         "start_min": 20, "start_max": 95, "stop_min": 40, "stop_max": 100,
-        "capacity": 69, "adapter_online": 1, "battery_current_ua": 0, "charge_enabled": 0,
+        "capacity": 69, "adapter_online": 1, "power_source": "adapter", "charge_enabled": 0,
     }
     expected = {"expected_start": 60, "expected_stop": 70, "saved_start": 60, "saved_stop": 70}
 
@@ -390,15 +423,15 @@ class ChargeLimitsTests(TestCase):
         self.client.force_login(get_user_model().objects.create_superuser(username="settings-operator"))
         screen = {"current": 300, "screen": "off"}
         readings = (
-            (0, -220_000, "On battery"),
-            (1, 0, "On adapter"),
-            (1, 150_000, "Charging"),
-            (1, -220_000, "Battery in use"),
+            (0, "battery", "On battery"),
+            (1, "adapter", "On adapter"),
+            (1, "charging", "Charging"),
+            (1, "battery", "On battery"),
             (1, None, "Unavailable"),
         )
-        for online, current, source in readings:
-            battery = {**self.current, "adapter_online": online, "battery_current_ua": current}
-            with self.subTest(online=online, current=current), patch(
+        for online, state, source in readings:
+            battery = {**self.current, "adapter_online": online, "power_source": state}
+            with self.subTest(online=online, state=state), patch(
                 "dashboard.device_settings.device_request", side_effect=[battery, screen],
             ):
                 page = self.client.get(reverse("device_settings"))

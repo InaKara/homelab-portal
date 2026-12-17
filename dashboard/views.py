@@ -23,7 +23,14 @@ def overview(request):
 @login_required
 def services(request):
     """Show the inventory and the last observed local state."""
-    return render(request, "dashboard/services.html", {**snapshot_context(), "page": "services"})
+    context = snapshot_context()
+    notifications_only = request.GET.get("notifications") == "1"
+    inventory = context.get("service_inventory")
+    if notifications_only and inventory is not None:
+        context["service_inventory"] = [row for row in inventory if row.get("notification_channels")]
+    return render(request, "dashboard/services.html", {
+        **context, "page": "services", "notifications_only": notifications_only,
+    })
 
 
 @login_required

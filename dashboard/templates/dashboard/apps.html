@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load tz %}
+{% load static tz %}
 {% block title %}Apps | Homelab{% endblock %}
 {% block content %}
 <main class="shell overview">
@@ -27,7 +27,12 @@
     <li class="panel service-card app-card">
       <div class="service-heading"><h2>SSH access</h2></div>
       <p>Run this command in PowerShell from the homelab checkout while connected to Tailscale.</p>
-      <code class="app-command">{{ ssh_command }}</code>
+      <div class="ssh-command-row">
+        <code class="app-command" id="ssh-command">{{ ssh_command }}</code>
+        <button class="button" id="copy-ssh-command" type="button" aria-label="Copy SSH command" hidden>Copy</button>
+      </div>
+      <p class="app-access" id="ssh-copy-status" role="status"></p>
+      <script src="{% static 'dashboard/copy-ssh.js' %}" integrity="sha256-tHhCxaR8TpDtSjH2K7HXNMJlKS6aj1mJwZZdXqvy9FU=" defer></script>
     </li>
     {% endif %}
   </ul>

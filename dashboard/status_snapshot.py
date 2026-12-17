@@ -10,6 +10,12 @@ from dashboard.sample_data import OVERVIEW
 
 GIB = 1024**3
 STALE_AFTER = timedelta(minutes=3)
+POWER_SOURCE_LABELS = {"charging": "Charging", "battery": "On battery", "adapter": "On adapter"}
+NOTIFICATION_CHANNELS = {"Pushover", "Pushover Emergency", "Email"}
+
+
+def power_source_label(source):
+    return POWER_SOURCE_LABELS.get(source) if isinstance(source, str) else None
 
 
 def number(metrics, key, *, minimum=0, maximum=10**16):
@@ -44,7 +50,8 @@ def display_metrics(metrics):
             "Used / total",
         ),
         ("CPU temperature", f"{temp:.1f} °C" if temp is not None else None, "Hottest CPU sensor"),
-        ("Battery", f"{battery:.0f}%" if battery is not None else None, "Charge level"),
+        ("Battery", f"{battery:.0f}%" if battery is not None else None,
+         power_source_label(metrics.get("battery_power_source")) or "Charge level"),
         ("Uptime", format_uptime(uptime), "Since last boot"),
         ("Disk free", f"{disk / GIB:.1f} GiB" if disk is not None else None, "System filesystem"),
     )
@@ -124,6 +131,11 @@ def display_inventory(inventory):
         row = {key: item[key] for key in fields}
         if isinstance(item.get("detail"), str):
             row["detail"] = item["detail"]
+        channels = item.get("notification_channels")
+        if isinstance(channels, list):
+            row["notification_channels"] = [
+                channel for channel in channels if isinstance(channel, str) and channel in NOTIFICATION_CHANNELS
+            ]
         revision = item.get("revision")
         if isinstance(revision, str) and re.fullmatch(r"[a-f0-9]{40}", revision):
             row["revision"] = revision[:7]

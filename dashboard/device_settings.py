@@ -12,6 +12,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
+from dashboard.status_snapshot import power_source_label
+
 
 MAX_SECONDS = 2**31 - 1
 ERRORS = {
@@ -126,20 +128,6 @@ def screen_context(actor, data):
     }
 
 
-def power_source(device):
-    adapter = device.get("adapter_online")
-    current = device.get("battery_current_ua")
-    if adapter == 0:
-        return "On battery", None
-    if adapter == 1 and type(current) is int:
-        if current > 0:
-            return "Charging", "Adapter connected"
-        if current < 0:
-            return "Battery in use", "Adapter connected"
-        return "On adapter", None
-    return "Unavailable", "Adapter connected" if adapter == 1 else None
-
-
 def battery_context(actor, data):
     device = device_request(actor, "charge_read")
     form = feedback = None
@@ -170,11 +158,12 @@ def battery_context(actor, data):
                 "expected_start": device["current"]["start"], "expected_stop": device["current"]["stop"],
                 "saved_start": device["saved"]["start"], "saved_stop": device["saved"]["stop"],
             })
-    source, detail = power_source(device)
+    source = power_source_label(device.get("power_source"))
+    detail = "Adapter connected" if device.get("adapter_online") == 1 and source != "On adapter" else None
     return {
         "device": device, "form": form if valid_charge_reply(device) else None,
         "feedback": feedback, "changed": changed,
-        "power_source": source, "power_detail": detail,
+        "power_source": source or "Unavailable", "power_detail": detail,
     }
 
 

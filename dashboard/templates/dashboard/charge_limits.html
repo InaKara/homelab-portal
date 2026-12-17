@@ -1,41 +1,41 @@
-{% extends 'base.html' %}
-{% block title %}Battery | Homelab{% endblock %}
-{% block content %}
-<main class="shell overview">
-  <div class="page-heading">
-    <h1>Battery</h1>
-    <nav class="topbar-actions" aria-label="Device settings">
-      <a class="button" href="{% url 'screen_timeout' %}">Screen settings</a>
-    </nav>
-  </div>
-  <div class="panel source-message">
-    <h2>Charge limits</h2>
-    {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
-    {% if form %}
-      <p>Current limits <strong>{{ device.current.start }}% to {{ device.current.stop }}%</strong></p>
-      {% if device.current != device.saved %}
-        <p class="state state-warn">Saved for startup <strong>{{ device.saved.start }}% to {{ device.saved.stop }}%</strong></p>
-      {% endif %}
-      <p class="metric-detail">
-        {% if device.capacity is not None %}Battery {{ device.capacity }}%. {% endif %}
-        {% if device.adapter_online == 1 %}Adapter connected. {% elif device.adapter_online == 0 %}Adapter disconnected. {% endif %}
-        {% if device.charge_enabled == 1 %}Charging enabled.{% elif device.charge_enabled == 0 %}Charging disabled.{% endif %}
-      </p>
-      <p class="metric-detail">This charger supports stop limits from {{ device.stop_min }}% to {{ device.stop_max }}%.</p>
-      <p class="metric-detail">After charging stops, it resumes at the lower limit. The adapter can continue powering the device.</p>
-      <form class="login-form" method="post">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-        {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
-        {% for field in form.visible_fields %}
-          <label class="field" for="{{ field.id_for_label }}">{{ field.label }} {{ field }}</label>
-          {{ field.errors }}
-        {% endfor %}
-        <div class="topbar-actions"><button class="button button-primary" type="submit">Apply</button></div>
-      </form>
-    {% else %}
-      <p>The device's charge limits are unavailable.</p>
+<section id="battery" class="panel settings-panel" aria-labelledby="battery-heading">
+  <h2 id="battery-heading">Battery settings</h2>
+  <dl class="metrics battery-metrics">
+    <div class="metric">
+      <dt>Battery level</dt>
+      <dd class="metric-value">{% if device.capacity is not None %}{{ device.capacity }}%{% else %}Unavailable{% endif %}</dd>
+    </div>
+    <div class="metric">
+      <dt>Power source</dt>
+      <dd class="metric-value">{{ power_source }}</dd>
+      {% if power_detail %}<dd class="metric-detail">{{ power_detail }}</dd>{% endif %}
+    </div>
+  </dl>
+  <h3>Charge limits</h3>
+  {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
+  {% if form %}
+    <p>Current limits <strong>{{ device.current.start }}% to {{ device.current.stop }}%</strong></p>
+    {% if device.current != device.saved %}
+      <p class="state state-warn">Saved for startup <strong>{{ device.saved.start }}% to {{ device.saved.stop }}%</strong></p>
     {% endif %}
-  </div>
-</main>
-{% endblock %}
+    <p class="metric-detail">This charger supports stop limits from {{ device.stop_min }}% to {{ device.stop_max }}%.</p>
+    <p class="metric-detail">After charging stops, it resumes at the lower limit. The adapter can continue powering the device.</p>
+    <form class="login-form" method="post" action="{% url 'device_settings' %}#battery">
+      {% csrf_token %}
+      <input type="hidden" name="section" value="battery">
+      {{ form.non_field_errors }}
+      {% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+      <div class="charge-fields">
+        {% for field in form.visible_fields %}
+          <div>
+            <label class="field" for="{{ field.id_for_label }}">{{ field.label }} {{ field }}</label>
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="topbar-actions"><button class="button button-primary" type="submit">Apply charge limits</button></div>
+    </form>
+  {% else %}
+    <p>The device's charge limits are unavailable.</p>
+  {% endif %}
+</section>

@@ -7,7 +7,9 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import render
+from django.http import HttpResponseBadRequest
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 
@@ -90,21 +92,18 @@ def valid_charge_reply(response):
     return all(type(response.get(key)) is int for key in ("start_min", "start_max", "stop_min", "stop_max"))
 
 
-@login_required
-@require_http_methods(["GET", "POST"])
-def screen_timeout(request):
-    if not request.user.is_superuser:
-        raise PermissionDenied
+def screen_context(actor, data):
     feedback = None
     changed = False
     current = None
-    if request.method == "POST":
-        form = ScreenTimeoutForm(request.POST)
+    if data is not None:
+        form = ScreenTimeoutForm(data)
         if form.is_valid():
-            data = form.cleaned_data.copy()
-            operation = data.pop("operation")
-            fields = {} if operation in ("screen_on", "screen_off") else data
-            current = device_request(request.user.pk, operation, **fields)
+            fields = form.cleaned_data.copy()
+            operation = fields.pop("operation")
+            if operation in ("screen_on", "screen_off"):
+                fields = {}
+            current = device_request(actor, operation, **fields)
             if "error" in current:
                 feedback = ERRORS.get(current["error"], ERRORS["unavailable"])
                 current = None
@@ -118,28 +117,38 @@ def screen_timeout(request):
             feedback = ERRORS["invalid"]
 
     if current is None:
-        current = device_request(request.user.pk, "read")
+        current = device_request(actor, "read")
     if feedback is None and "error" in current:
         feedback = ERRORS.get(current["error"], ERRORS["unavailable"])
-    return render(request, "dashboard/screen_timeout.html", {
-        "page": "settings", "device": current, "feedback": feedback, "changed": changed,
+    return {
+        "device": current, "feedback": feedback, "changed": changed,
         "max_seconds": MAX_SECONDS,
-    })
+    }
 
 
-@login_required
-@require_http_methods(["GET", "POST"])
-def charge_limits(request):
-    if not request.user.is_superuser:
-        raise PermissionDenied
-    device = device_request(request.user.pk, "charge_read")
+def power_source(device):
+    adapter = device.get("adapter_online")
+    current = device.get("battery_current_ua")
+    if adapter == 0:
+        return "On battery", None
+    if adapter == 1 and type(current) is int:
+        if current > 0:
+            return "Charging", "Adapter connected"
+        if current < 0:
+            return "Battery in use", "Adapter connected"
+        return "On adapter", None
+    return "Unavailable", "Adapter connected" if adapter == 1 else None
+
+
+def battery_context(actor, data):
+    device = device_request(actor, "charge_read")
     form = feedback = None
     changed = False
     if valid_charge_reply(device):
-        if request.method == "POST":
-            form = ChargeLimitsForm(request.POST, bounds=device)
+        if data is not None:
+            form = ChargeLimitsForm(data, bounds=device)
             if form.is_valid():
-                result = device_request(request.user.pk, "charge_set", **form.cleaned_data)
+                result = device_request(actor, "charge_set", **form.cleaned_data)
                 if valid_charge_reply(result):
                     device = result
                     changed = True
@@ -152,7 +161,7 @@ def charge_limits(request):
                         "rollback_failed": "The previous limits could not be restored. Check the device.",
                         "unavailable": "Could not verify the change. Check the current limits before trying again.",
                     }.get(key, ERRORS.get(key, "Could not apply the charge limits."))
-                    device = device_request(request.user.pk, "charge_read")
+                    device = device_request(actor, "charge_read")
                     if key == "conflict":
                         form = None
         if form is None and valid_charge_reply(device):
@@ -161,7 +170,32 @@ def charge_limits(request):
                 "expected_start": device["current"]["start"], "expected_stop": device["current"]["stop"],
                 "saved_start": device["saved"]["start"], "saved_stop": device["saved"]["stop"],
             })
-    return render(request, "dashboard/charge_limits.html", {
-        "page": "settings", "device": device, "form": form if valid_charge_reply(device) else None,
+    source, detail = power_source(device)
+    return {
+        "device": device, "form": form if valid_charge_reply(device) else None,
         "feedback": feedback, "changed": changed,
+        "power_source": source, "power_detail": detail,
+    }
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def device_settings(request, legacy_section=None):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    if request.method == "GET" and legacy_section:
+        return redirect(f"{reverse('device_settings')}#{legacy_section}")
+    data = request.POST if request.method == "POST" else None
+    section = (legacy_section or data.get("section")) if data is not None else None
+    if data is not None and section not in ("battery", "screen"):
+        return HttpResponseBadRequest("Choose a settings section.")
+    actor = request.user.pk
+    if section == "screen":
+        screen = screen_context(actor, data)
+        battery = battery_context(actor, None)
+    else:
+        battery = battery_context(actor, data)
+        screen = screen_context(actor, None)
+    return render(request, "dashboard/device_settings.html", {
+        "page": "settings", "battery": battery, "screen": screen,
     })

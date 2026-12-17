@@ -61,6 +61,14 @@ section + section { margin-top: 2rem; }
 .metric dt, .metric-detail, .login-panel p { color: var(--muted); font-size: .9rem; }
 .metric dd { margin-inline: 0; }
 .metric-value { margin-block: .35rem; font-size: 1.4rem; font-weight: 720; font-variant-numeric: tabular-nums; }
+.settings-panel { padding: clamp(1rem, 3vw, 1.6rem); }
+.settings-panel h3 { font-size: 1rem; margin-block: 1.35rem .55rem; }
+.settings-panel p + form { margin-top: .75rem; }
+.settings-panel .state { margin-bottom: .5rem; }
+.settings-panel .login-form { max-width: 30rem; }
+.battery-metrics .metric { background: var(--background); border-radius: .55rem; border: 1px solid var(--border); }
+.battery-metrics .metric-value { color: var(--accent); font-size: clamp(1.5rem, 4vw, 2.2rem); }
+.charge-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .85rem; }
 
 .sample-label, .state { display: inline-flex; align-items: center; padding: .2rem .55rem; border-radius: .4rem; font-size: .82rem; }
 .sample-label { background: #2a3221; color: #d3dd9f; }

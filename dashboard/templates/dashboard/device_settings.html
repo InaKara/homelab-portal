@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Settings | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading"><h1>Settings</h1></div>
+  {% include 'dashboard/charge_limits.html' with device=battery.device form=battery.form feedback=battery.feedback changed=battery.changed power_source=battery.power_source power_detail=battery.power_detail only %}
+  {% include 'dashboard/screen_timeout.html' with device=screen.device feedback=screen.feedback changed=screen.changed max_seconds=screen.max_seconds only %}
+</main>
+{% endblock %}

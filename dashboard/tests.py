@@ -287,52 +287,53 @@ class EventsTests(TestCase):
 
 class ScreenTimeoutTests(TestCase):
     def test_operator_and_csrf_are_required(self):
-        guest = self.client.get(reverse("screen_timeout"))
-        self.assertRedirects(guest, "/login/?next=/settings/screen/")
+        url = reverse("device_settings")
+        guest = self.client.get(url)
+        self.assertRedirects(guest, "/login/?next=/settings/")
         member = get_user_model().objects.create_user(username="ordinary-user")
         self.client.force_login(member)
-        self.assertEqual(self.client.get(reverse("screen_timeout")).status_code, 403)
-        self.assertEqual(self.client.post(reverse("screen_timeout"), {"operation": "screen_off"}).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {"section": "screen", "operation": "screen_off"}).status_code, 403)
 
-        from django.test import Client
-        from unittest.mock import patch
         operator = get_user_model().objects.create_superuser(username="screen-operator")
         strict = Client(enforce_csrf_checks=True)
         strict.force_login(operator)
         with patch("dashboard.device_settings.device_request") as device:
-            self.assertEqual(strict.post(reverse("screen_timeout"), {
-                "operation": "set", "expected": 300, "seconds": 0,
+            self.assertEqual(strict.post(url, {
+                "section": "screen", "operation": "set", "expected": 300, "seconds": 0,
             }).status_code, 403)
-            self.assertEqual(strict.post(reverse("screen_timeout"), {"operation": "screen_on"}).status_code, 403)
+            self.assertEqual(strict.post(url, {"section": "screen", "operation": "screen_on"}).status_code, 403)
             device.assert_not_called()
 
     def test_display_buttons_send_only_explicit_power_requests(self):
-        from unittest.mock import patch
         operator = get_user_model().objects.create_superuser(username="screen-operator")
         self.client.force_login(operator)
         for action in ("on", "off"):
             with self.subTest(action=action), patch(
                 "dashboard.device_settings.device_request",
-                return_value={"current": 300, "previous": None, "screen": action},
+                side_effect=[{"current": 300, "previous": None, "screen": action}, {"error": "unavailable"}],
             ) as device:
-                page = self.client.post(reverse("screen_timeout"), {"operation": f"screen_{action}"})
-                device.assert_called_once_with(operator.pk, f"screen_{action}")
+                page = self.client.post(reverse("device_settings"), {
+                    "section": "screen", "operation": f"screen_{action}",
+                })
+                self.assertEqual(device.call_args_list, [call(operator.pk, f"screen_{action}"), call(operator.pk, "charge_read")])
                 self.assertContains(page, f"Display turned {action}.")
                 self.assertContains(page, "Turn on")
                 self.assertContains(page, "Turn off")
                 self.assertContains(page, "300 seconds")
 
     def test_unlimited_and_undo_call_only_the_device_setting(self):
-        from unittest.mock import patch
         operator = get_user_model().objects.create_superuser(username="screen-operator")
         self.client.force_login(operator)
-        with patch("dashboard.device_settings.device_request", return_value={"current": 0, "previous": 300}) as device:
-            response = self.client.post(reverse("screen_timeout"), {"operation": "set", "expected": 300, "seconds": 0})
-            device.assert_called_once_with(operator.pk, "set", expected=300, seconds=0)
+        url = reverse("device_settings")
+        unavailable = {"error": "unavailable"}
+        with patch("dashboard.device_settings.device_request", side_effect=[{"current": 0, "previous": 300}, unavailable]) as device:
+            response = self.client.post(url, {"section": "screen", "operation": "set", "expected": 300, "seconds": 0})
+            self.assertEqual(device.call_args_list, [call(operator.pk, "set", expected=300, seconds=0), call(operator.pk, "charge_read")])
             self.assertContains(response, "Undo last change (300 seconds)")
-        with patch("dashboard.device_settings.device_request", return_value={"current": 300, "previous": 0}) as device:
-            response = self.client.post(reverse("screen_timeout"), {"operation": "undo", "expected": 0})
-            device.assert_called_once_with(operator.pk, "undo", expected=0, seconds=None)
+        with patch("dashboard.device_settings.device_request", side_effect=[{"current": 300, "previous": 0}, unavailable]) as device:
+            response = self.client.post(url, {"section": "screen", "operation": "undo", "expected": 0})
+            self.assertEqual(device.call_args_list, [call(operator.pk, "undo", expected=0, seconds=None), call(operator.pk, "charge_read")])
             self.assertContains(response, "300 seconds")
 
 
@@ -340,32 +341,34 @@ class ChargeLimitsTests(TestCase):
     current = {
         "current": {"start": 60, "stop": 70}, "saved": {"start": 60, "stop": 70},
         "start_min": 20, "start_max": 95, "stop_min": 40, "stop_max": 100,
-        "capacity": 69, "adapter_online": 1, "charge_enabled": 0,
+        "capacity": 69, "adapter_online": 1, "battery_current_ua": 0, "charge_enabled": 0,
     }
     expected = {"expected_start": 60, "expected_stop": 70, "saved_start": 60, "saved_stop": 70}
 
     def test_operator_and_csrf_are_required(self):
-        url = reverse("charge_limits")
-        self.assertRedirects(self.client.get(url), "/login/?next=/settings/battery/")
+        url = reverse("device_settings")
+        data = {**self.expected, "section": "battery", "start": 25, "stop": 40}
+        self.assertRedirects(self.client.get(url), "/login/?next=/settings/")
         self.client.force_login(get_user_model().objects.create_user(username="battery-reader"))
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertEqual(self.client.post(url, {**self.expected, "start": 25, "stop": 40}).status_code, 403)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
 
         strict = Client(enforce_csrf_checks=True)
         strict.force_login(get_user_model().objects.create_superuser(username="battery-operator"))
         with patch("dashboard.device_settings.device_request") as device:
-            self.assertEqual(strict.post(url, {**self.expected, "start": 25, "stop": 40}).status_code, 403)
+            self.assertEqual(strict.post(url, data).status_code, 403)
             device.assert_not_called()
 
     def test_unavailable_backend_and_driver_minimum(self):
         operator = get_user_model().objects.create_superuser(username="battery-operator")
         self.client.force_login(operator)
-        url = reverse("charge_limits")
+        url = reverse("device_settings")
         with patch("dashboard.device_settings.device_request", return_value={"error": "unavailable"}):
             self.assertContains(self.client.get(url), "charge limits are unavailable")
-        with patch("dashboard.device_settings.device_request", return_value=self.current) as device:
-            response = self.client.post(url, {**self.expected, "start": 25, "stop": 30})
-            device.assert_called_once_with(operator.pk, "charge_read")
+        screen = {"current": 300, "screen": "off"}
+        with patch("dashboard.device_settings.device_request", side_effect=[self.current, screen]) as device:
+            response = self.client.post(url, {**self.expected, "section": "battery", "start": 25, "stop": 30})
+            self.assertEqual(device.call_args_list, [call(operator.pk, "charge_read"), call(operator.pk, "read")])
             self.assertContains(response, "greater than or equal to 40")
 
     def test_apply_sends_live_and_saved_expectations(self):
@@ -373,10 +376,35 @@ class ChargeLimitsTests(TestCase):
         self.client.force_login(operator)
         new = {"start": 25, "stop": 40}
         result = {**self.current, "current": new, "saved": new}
-        with patch("dashboard.device_settings.device_request", side_effect=[self.current, result]) as device:
-            response = self.client.post(reverse("charge_limits"), {**self.expected, **new})
+        screen = {"current": 300, "screen": "off"}
+        with patch("dashboard.device_settings.device_request", side_effect=[self.current, result, screen]) as device:
+            response = self.client.post(reverse("device_settings"), {**self.expected, **new, "section": "battery"})
             self.assertEqual(device.call_args_list, [
                 call(operator.pk, "charge_read"), call(operator.pk, "charge_set", **self.expected, **new),
+                call(operator.pk, "read"),
             ])
             self.assertContains(response, "Charge limits applied and saved.")
             self.assertContains(response, "25% to 40%")
+
+    def test_one_page_shows_battery_above_screen_and_uses_measured_power(self):
+        self.client.force_login(get_user_model().objects.create_superuser(username="settings-operator"))
+        screen = {"current": 300, "screen": "off"}
+        readings = (
+            (0, -220_000, "On battery"),
+            (1, 0, "On adapter"),
+            (1, 150_000, "Charging"),
+            (1, -220_000, "Battery in use"),
+            (1, None, "Unavailable"),
+        )
+        for online, current, source in readings:
+            battery = {**self.current, "adapter_online": online, "battery_current_ua": current}
+            with self.subTest(online=online, current=current), patch(
+                "dashboard.device_settings.device_request", side_effect=[battery, screen],
+            ):
+                page = self.client.get(reverse("device_settings"))
+                self.assertContains(page, '<dd class="metric-value">69%</dd>', html=True)
+                self.assertContains(page, f'<dd class="metric-value">{source}</dd>', html=True)
+                self.assertContains(page, "Automatic timeout")
+                self.assertLess(page.content.index(b'id="battery"'), page.content.index(b'id="screen"'))
+        self.assertRedirects(self.client.get(reverse("charge_limits")), "/settings/#battery", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get(reverse("screen_timeout")), "/settings/#screen", fetch_redirect_response=False)

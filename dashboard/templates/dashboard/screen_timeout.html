@@ -1,43 +1,37 @@
-{% extends 'base.html' %}
-{% block title %}Screen | Homelab{% endblock %}
-{% block content %}
-<main class="shell overview">
-  <div class="page-heading">
-    <h1>Screen</h1>
-    <nav class="topbar-actions" aria-label="Device settings">
-      <a class="button" href="{% url 'charge_limits' %}">Battery settings</a>
-    </nav>
-  </div>
-  <div class="panel source-message">
-    {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
-    {% if not device.error %}
-    <h2>Display power</h2>
+<section id="screen" class="panel settings-panel" aria-labelledby="screen-heading">
+  <h2 id="screen-heading">Screen settings</h2>
+  {% if feedback %}<p role="status" class="state {% if changed %}state-good{% else %}state-warn{% endif %}">{{ feedback }}</p>{% endif %}
+  {% if not device.error %}
+    <h3>Display power</h3>
     {% if device.screen %}
-    <p>Display is <strong>{{ device.screen }}</strong>.</p>
-    <form method="post">
-      {% csrf_token %}
-      <div class="topbar-actions">
-        <button class="button button-primary" type="submit" name="operation" value="screen_on">Turn on</button>
-        <button class="button" type="submit" name="operation" value="screen_off">Turn off</button>
-      </div>
-    </form>
+      <p>Display is <strong>{{ device.screen }}</strong>.</p>
+      <form method="post" action="{% url 'device_settings' %}#screen">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="screen">
+        <div class="topbar-actions">
+          <button class="button button-primary" type="submit" name="operation" value="screen_on">Turn on</button>
+          <button class="button" type="submit" name="operation" value="screen_off">Turn off</button>
+        </div>
+      </form>
     {% else %}
-    <p>Display status is unavailable.</p>
+      <p>Display status is unavailable.</p>
     {% endif %}
-    <h2>Automatic timeout</h2>
+    <h3>Automatic timeout</h3>
     <p>Current setting <strong>{% if device.current == 0 %}Unlimited{% else %}{{ device.current }} seconds{% endif %}</strong></p>
     <p class="metric-detail">Applying a change restarts the display timer if the screen is on.</p>
-    <form class="login-form" method="post">
+    <form class="login-form" method="post" action="{% url 'device_settings' %}#screen">
       {% csrf_token %}
+      <input type="hidden" name="section" value="screen">
       <input type="hidden" name="operation" value="set">
       <input type="hidden" name="expected" value="{{ device.current }}">
       <label class="field">Seconds
         <input type="number" name="seconds" min="0" max="{{ max_seconds }}" value="{{ device.current }}" required>
       </label>
-      <div class="topbar-actions"><button class="button button-primary" type="submit">Apply</button></div>
+      <div class="topbar-actions"><button class="button button-primary" type="submit">Apply timeout</button></div>
     </form>
-    <form class="login-form" method="post">
+    <form class="login-form" method="post" action="{% url 'device_settings' %}#screen">
       {% csrf_token %}
+      <input type="hidden" name="section" value="screen">
       <input type="hidden" name="expected" value="{{ device.current }}">
       <div class="topbar-actions">
         <button class="button" type="submit" name="operation" value="set">Unlimited</button>
@@ -47,7 +41,5 @@
         {% endif %}
       </div>
     </form>
-    {% endif %}
-  </div>
-</main>
-{% endblock %}
+  {% endif %}
+</section>

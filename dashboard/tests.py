@@ -1,6 +1,7 @@
 """Check that the pilot overview stays behind authentication."""
 
 import json
+import re
 from base64 import b64encode
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -377,6 +378,40 @@ class ChargeLimitsTests(TestCase):
         "capacity": 69, "adapter_online": 1, "power_source": "adapter", "charge_enabled": 0,
     }
     expected = {"expected_start": 60, "expected_stop": 70, "saved_start": 60, "saved_stop": 70}
+
+    def test_rendered_settings_forms_pass_csrf_checks(self):
+        operator = get_user_model().objects.create_superuser(username="settings-operator")
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(operator)
+        url = reverse("device_settings")
+        screen = {"current": 300, "previous": None, "screen": "on"}
+        replies = {"read": screen, "charge_read": self.current}
+        submissions = (
+            {**self.expected, "section": "battery", "start": 60, "stop": 70},
+            {"section": "screen", "operation": "screen_on"},
+            {"section": "screen", "operation": "set", "expected": 300, "seconds": 120},
+            {"section": "screen", "operation": "set", "expected": 300, "seconds": 0},
+        )
+        with patch(
+            "dashboard.device_settings.device_request",
+            side_effect=lambda actor, operation, **fields: replies.get(
+                operation, self.current if operation == "charge_set" else screen,
+            ),
+        ) as device:
+            page = browser.get(url, secure=True)
+            settings_html = page.content.split(b"<main", 1)[1]
+            tokens = re.findall(rb'name="csrfmiddlewaretoken" value="([^"]+)"', settings_html)
+            self.assertEqual(len(tokens), len(submissions))
+            for token, data in zip(tokens, submissions, strict=True):
+                with self.subTest(data=data):
+                    response = browser.post(
+                        url, {**data, "csrfmiddlewaretoken": token.decode()},
+                        secure=True, headers={"Origin": "https://testserver"},
+                    )
+                    self.assertEqual(response.status_code, 200)
+            self.assertIn(call(operator.pk, "screen_on"), device.call_args_list)
+            self.assertIn(call(operator.pk, "set", expected=300, seconds=120), device.call_args_list)
+            self.assertIn(call(operator.pk, "charge_set", **self.expected, start=60, stop=70), device.call_args_list)
 
     def test_operator_and_csrf_are_required(self):
         url = reverse("device_settings")

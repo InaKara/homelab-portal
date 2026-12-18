@@ -3,6 +3,7 @@
 import json
 import re
 import socket
+from urllib.parse import urlsplit
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -40,4 +41,12 @@ def user_input(request, identifier):
             context["invalid"] = result.get("state") == "invalid"
         else:
             context = exchange(identifier, "status")
+    if context.get("kind") == "proton_link":
+        url = context.get("url")
+        try:
+            link = urlsplit(url) if isinstance(url, str) else None
+            if not link or (link.scheme, link.netloc) != ("https", "account.proton.me"):
+                context = {"state": "unavailable"}
+        except ValueError:
+            context = {"state": "unavailable"}
     return render(request, "dashboard/user_input.html", context)

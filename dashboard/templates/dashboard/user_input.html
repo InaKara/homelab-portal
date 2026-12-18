@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}iCloud sign-in | Homelab{% endblock %}
+{% block content %}
+<main class="shell">
+  <div class="page-heading"><h1>iCloud sign-in</h1></div>
+  <section class="panel login-panel" aria-label="Response to the iCloud copy job">
+    {% if state == 'waiting' and kind == 'code' or state == 'waiting' and kind == 'password' %}
+      <p>The ReHa copy on the 8T is waiting for you.</p>
+      <form method="post">
+        {% csrf_token %}
+        {% if invalid %}<p role="alert">Check the requested value and try again.</p>{% endif %}
+        {% if kind == 'code' %}
+          <label for="response">Apple verification code</label>
+          <input id="response" name="response" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required>
+        {% else %}
+          <label for="response">Apple Account password</label>
+          <input id="response" name="response" type="password" maxlength="256" autocomplete="off" required>
+        {% endif %}
+        <button type="submit" class="button">Send to 8T</button>
+      </form>
+    {% elif state == 'submitted' %}
+      <p>Response sent to the waiting job. You can close this page.</p>
+    {% else %}
+      <p>This request is unavailable or has expired.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

@@ -5,6 +5,7 @@ from django.urls import path
 
 from dashboard.views import apps, events, overview, services
 from dashboard.device_settings import device_settings
+from dashboard.user_input import user_input
 
 
 urlpatterns = [
@@ -12,6 +13,7 @@ urlpatterns = [
     path("services/", services, name="services"),
     path("apps/", apps, name="apps"),
     path("events/", events, name="events"),
+    path("requests/<str:identifier>/", user_input, name="user_input"),
     path("settings/", device_settings, name="device_settings"),
     path("settings/screen/", device_settings, {"legacy_section": "screen"}, name="screen_timeout"),
     path("settings/battery/", device_settings, {"legacy_section": "battery"}, name="charge_limits"),

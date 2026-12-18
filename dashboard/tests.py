@@ -15,6 +15,30 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 
+class UserInputTests(TestCase):
+    def test_only_an_authorized_csrf_protected_post_forwards_a_response(self):
+        client = Client(enforce_csrf_checks=True)
+        url = reverse("user_input", args=["a" * 32])
+        reader = get_user_model().objects.create_user(username="request-reader")
+        admin = get_user_model().objects.create_superuser(username="request-admin")
+        self.assertEqual(client.get(url).status_code, 302)
+        client.force_login(reader)
+        self.assertEqual(client.get(url).status_code, 403)
+        client.force_login(admin)
+        with patch("dashboard.user_input.exchange") as exchange:
+            exchange.return_value = {"state": "waiting", "kind": "code"}
+            page = client.get(url)
+            self.assertContains(page, "Apple verification code")
+            self.assertIn("no-store", page["Cache-Control"])
+            self.assertEqual(client.post(url, {"response": "123456"}).status_code, 403)
+            exchange.assert_called_once_with("a" * 32, "status")
+            exchange.return_value = {"state": "submitted"}
+            response = client.post(url, {"response": "123456", "csrfmiddlewaretoken": client.cookies["csrftoken"].value})
+            self.assertContains(response, "Response sent")
+            self.assertNotContains(response, "123456")
+            exchange.assert_called_with("a" * 32, "submit", value="123456")
+
+
 @override_settings(STATUS_SNAPSHOT_FILE="")
 class OverviewTests(TestCase):
     def test_guest_sees_sign_in_without_device_readings(self):

@@ -21,7 +21,8 @@ class OverviewTests(TestCase):
         response = self.client.get(reverse("overview"), follow=True)
         self.assertRedirects(response, "/login/?next=/")
         self.assertContains(response, "Sign in")
-        self.assertNotContains(response, "Device status")
+        self.assertNotContains(response, "Device measurements")
+        self.assertNotContains(response, "Battery protection")
 
     def test_sign_in_opens_the_sample_overview_and_sign_out_closes_it(self):
         password = token_urlsafe(24)
@@ -52,7 +53,13 @@ class OverviewTests(TestCase):
                     "battery_percent": 71, "cpu_temperature_c": 41,
                     "battery_temperature_c": 29.2, "battery_power_w": -1.087,
                 },
-                "services": {"docker": "active", "heartbeat": "active"},
+                "services": {"docker": "active", "heartbeat": "active", "battery_monitor": "active",
+                             "qnap_backup": "active"},
+                "battery_protection": {"thermal_configured": True, "low_charge_configured": False},
+                "events": {"items": [], "jobs": [{
+                    "job": "qnap_backup", "attempt": {"at": captured.isoformat(), "result": "failed"},
+                    "success": {"at": (captured - timedelta(hours=1)).isoformat(), "result": "success"},
+                }]},
                 "service_inventory": [{
                     "name": "Heartbeat timer", "purpose": "Sends liveness pings.",
                     "location": "Test host", "runbook": "procedures/heartbeat.md",
@@ -73,6 +80,13 @@ class OverviewTests(TestCase):
         self.assertContains(response, "29.2 °C")
         self.assertContains(response, "1.09 W")
         self.assertContains(response, "From battery · Discharging")
+        self.assertContains(response, "Battery protection")
+        self.assertContains(response, "Armed")
+        self.assertContains(response, "Disarmed")
+        self.assertContains(response, "QNAP backup")
+        self.assertContains(response, "Scheduled")
+        self.assertContains(response, "Failed")
+        self.assertContains(response, (captured - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M UTC"))
         self.assertContains(response, "Heartbeat timer")
         self.assertContains(response, "Inactive")
         self.assertContains(response, "Docker containers")
@@ -91,11 +105,14 @@ class OverviewTests(TestCase):
                 "schema_version": 1,
                 "collected_at": (datetime.now(timezone.utc) - timedelta(minutes=4)).isoformat(),
                 "metrics": {"battery_percent": 71},
-                "services": {},
+                "services": {"battery_monitor": "active", "qnap_backup": "active"},
+                "battery_protection": {"thermal_configured": True, "low_charge_configured": True},
             }), encoding="utf-8")
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 response = self.client.get(reverse("overview"))
         self.assertContains(response, "Stale snapshot")
+        self.assertNotContains(response, "Armed")
+        self.assertNotContains(response, "Monitoring")
         self.assertContains(response, "Container readings are unavailable.")
         self.assertContains(response, "71%")
 

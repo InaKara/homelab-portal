@@ -181,7 +181,7 @@ EVENT_LABELS = {
 }
 
 
-JOB_LABELS = {"portal_updater": "Portal update check", "heartbeat": "Heartbeat"}
+JOB_LABELS = {"portal_updater": "Portal update check", "heartbeat": "Heartbeat", "qnap_backup": "QNAP backup"}
 JOB_RESULTS = {
     "success": "Succeeded", "failed": "Failed",
     "timeout": "Timed out", "dependency": "Dependency failed",
@@ -264,6 +264,30 @@ def event_context(raw):
     }
 
 
+def automation_context(snapshot, services, stale, jobs):
+    protection = snapshot.get("battery_protection")
+    if not isinstance(protection, dict):
+        protection = {}
+    monitor = services.get("battery_monitor")
+    timer = services.get("qnap_backup")
+
+    def configuration(key):
+        value = protection.get(key)
+        if stale or type(value) is not bool:
+            return "Unknown"
+        return "Armed" if value else "Disarmed"
+
+    return {
+        "monitor": {"active": "Monitoring", "inactive": "Stopped", "failed": "Failed"}.get(
+            monitor, "Unknown") if not stale and isinstance(monitor, str) else "Unknown",
+        "thermal": configuration("thermal_configured"),
+        "low_charge": configuration("low_charge_configured"),
+        "backup_timer": {"active": "Scheduled", "inactive": "Stopped", "failed": "Failed"}.get(
+            timer, "Unknown") if not stale and isinstance(timer, str) else "Unknown",
+        "backup": next((job for job in jobs or () if job["key"] == "qnap_backup"), {}),
+    }
+
+
 def overview_context(snapshot_path):
     """Use samples for demo mode and show unavailability for a failed snapshot."""
     if snapshot_path is None:
@@ -297,6 +321,7 @@ def overview_context(snapshot_path):
     tunnel_command = snapshot.get("home_assistant_tunnel_command")
     if not isinstance(tunnel_command, str) or len(tunnel_command) > 512 or not tunnel_command.isprintable():
         tunnel_command = ""
+    events = event_context(snapshot.get("events"))
     return {
         "ssh_command": ssh_command,
         "home_assistant_tunnel_command": tunnel_command,
@@ -306,5 +331,6 @@ def overview_context(snapshot_path):
         "metrics": display_metrics(metrics),
         "containers": display_containers(snapshot.get("containers")),
         **inventory_context(snapshot.get("service_inventory")),
-        **event_context(snapshot.get("events")),
+        **events,
+        "automation": automation_context(snapshot, services, stale, events.get("job_history")),
     }

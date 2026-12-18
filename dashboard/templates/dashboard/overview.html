@@ -14,7 +14,7 @@
     <p class="panel source-message">{{ source_message }}</p>
   {% else %}
   <section aria-labelledby="device-title">
-    <h2 id="device-title">Device status</h2>
+    <h2 id="device-title">Device measurements</h2>
     <dl class="metrics">
       {% for metric in metrics %}
         <div class="panel metric">
@@ -25,6 +25,34 @@
       {% endfor %}
     </dl>
   </section>
+  {% if automation %}
+  <section aria-labelledby="automation-title">
+    <div class="section-header">
+      <h2 id="automation-title">Automation</h2>
+      <a href="{% url 'events' %}">Job history</a>
+    </div>
+    <div class="automation-grid">
+      <article class="panel automation-card">
+        <h3>Battery protection</h3>
+        <p>Battery and charger readings drive the notification and shutdown rules.</p>
+        <dl>
+          <div><dt>Battery monitor</dt><dd>{{ automation.monitor }}</dd></div>
+          <div><dt>Thermal shutdown setting</dt><dd>{{ automation.thermal }}</dd></div>
+          <div><dt>Low-battery shutdown setting</dt><dd>{{ automation.low_charge }}</dd></div>
+        </dl>
+      </article>
+      <article class="panel automation-card">
+        <h3>QNAP backup</h3>
+        <p>A daily timer runs the backup and verifies the recovery point.</p>
+        <dl>
+          <div><dt>Timer</dt><dd>{{ automation.backup_timer }}</dd></div>
+          <div><dt>Last attempt</dt><dd>{{ automation.backup.attempt.result|default:"Unknown" }}</dd></div>
+          <div><dt>Last success</dt><dd>{% if automation.backup.success %}<time datetime="{{ automation.backup.success.at|utc|date:'c' }}">{{ automation.backup.success.at|utc|date:'Y-m-d H:i' }} UTC</time>{% else %}Unknown{% endif %}</dd></div>
+        </dl>
+      </article>
+    </div>
+  </section>
+  {% endif %}
   <section aria-labelledby="services-title">
     <div class="section-header">
       <h2 id="services-title">Services</h2>

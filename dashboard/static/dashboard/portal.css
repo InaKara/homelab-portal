@@ -78,6 +78,13 @@ section + section { margin-top: 2rem; }
 .sample-label { background: #2a3221; color: #d3dd9f; }
 .snapshot-time { color: var(--muted); font-size: .9rem; }
 .source-message { padding: 1rem; color: var(--muted); }
+.automation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; }
+.automation-card { padding: 1rem; }
+.automation-card h3 { margin: 0; }
+.automation-card p, .automation-card dt { color: var(--muted); font-size: .9rem; }
+.automation-card dl { margin: .75rem 0 0; }
+.automation-card dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .55rem 0; border-top: 1px solid var(--border); }
+.automation-card dd { margin: 0; font-weight: 600; }
 .state-good { background: #233d2c; color: #afe4b8; }
 .state-info { background: #263a44; color: #b7ddeb; }
 .state-warn { background: #443620; color: #f0d496; }

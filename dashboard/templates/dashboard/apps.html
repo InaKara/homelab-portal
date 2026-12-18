@@ -21,6 +21,12 @@
       <p>{{ app.purpose }}</p>
       <p class="app-access">{{ app.app_access }}</p>
       <a class="button button-primary app-action" href="{{ app.app_url }}" rel="noreferrer">Open {{ app.name }}</a>
+      {% if user.is_superuser and app.name == 'Home Assistant' and home_assistant_tunnel_command %}
+      <h3>Remote access over Tailscale</h3>
+      <p>Copy the command into Windows PowerShell while Tailscale is connected. Leave PowerShell open.</p>
+      <pre class="app-command"><code>{{ home_assistant_tunnel_command }}</code></pre>
+      <a class="button app-action" href="http://127.0.0.1:18123/" rel="noreferrer">Open through SSH tunnel</a>
+      {% endif %}
     </li>
     {% endfor %}
     {% if user.is_superuser and ssh_command %}

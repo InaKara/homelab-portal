@@ -48,7 +48,10 @@ class OverviewTests(TestCase):
             path.write_text(json.dumps({
                 "schema_version": 1,
                 "collected_at": captured.isoformat(),
-                "metrics": {"battery_percent": 71, "cpu_temperature_c": 41},
+                "metrics": {
+                    "battery_percent": 71, "cpu_temperature_c": 41,
+                    "battery_temperature_c": 29.2, "battery_power_w": -1.087,
+                },
                 "services": {"docker": "active", "heartbeat": "active"},
                 "service_inventory": [{
                     "name": "Heartbeat timer", "purpose": "Sends liveness pings.",
@@ -67,6 +70,9 @@ class OverviewTests(TestCase):
         self.assertContains(response, "Device snapshot")
         self.assertContains(response, captured.strftime("%Y-%m-%d %H:%M:%S UTC"))
         self.assertContains(response, "71%")
+        self.assertContains(response, "29.2 °C")
+        self.assertContains(response, "1.09 W")
+        self.assertContains(response, "From battery · Discharging")
         self.assertContains(response, "Heartbeat timer")
         self.assertContains(response, "Inactive")
         self.assertContains(response, "Docker containers")
@@ -241,6 +247,12 @@ class AppsTests(TestCase):
                 "metrics": {},
                 "services": {},
                 "ssh_command": command,
+                "home_assistant_tunnel_command": "ssh -L 18123:example.test:8123",
+                "service_inventory": [{
+                    "name": "Home Assistant", "purpose": "Home automation", "location": "Test host",
+                    "state": "running", "app_url": "http://192.0.2.10:8123/", "app_access": "LAN",
+                    "runbook": "procedures/home-assistant.md",
+                }],
             }), encoding="utf-8")
             with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
                 self.assertRedirects(self.client.get(reverse("apps")), "/login/?next=/apps/")
@@ -248,11 +260,14 @@ class AppsTests(TestCase):
                 reader_page = self.client.get(reverse("apps"))
                 self.assertNotContains(reader_page, command)
                 self.assertNotContains(reader_page, "copy-ssh-command")
+                self.assertNotContains(reader_page, "Open through SSH tunnel")
                 self.client.force_login(operator)
                 page = self.client.get(reverse("apps"))
                 self.assertContains(page, "SSH access")
                 self.assertContains(page, command)
                 self.assertContains(page, 'id="copy-ssh-command"')
+                self.assertContains(page, "ssh -L 18123:example.test:8123")
+                self.assertContains(page, 'href="http://127.0.0.1:18123/"')
                 script = Path(__file__).with_name("static") / "dashboard" / "copy-ssh.js"
                 digest = b64encode(sha256(script.read_bytes().replace(b"\r\n", b"\n")).digest()).decode("ascii")
                 self.assertContains(page, f'integrity="sha256-{digest}"')

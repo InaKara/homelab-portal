@@ -40,6 +40,11 @@ def display_metrics(metrics):
     used = number(metrics, "memory_used_bytes", maximum=total or 0)
     temp = number(metrics, "cpu_temperature_c", minimum=-50, maximum=200)
     battery = number(metrics, "battery_percent", maximum=100)
+    battery_temp = number(metrics, "battery_temperature_c", minimum=-50, maximum=150)
+    battery_power = number(metrics, "battery_power_w", minimum=-100, maximum=100)
+    power_detail = "Net battery power"
+    if battery_power:
+        power_detail = "Into battery · Charging" if battery_power > 0 else "From battery · Discharging"
     uptime = number(metrics, "uptime_seconds")
     disk = number(metrics, "disk_free_bytes")
     rows = (
@@ -52,6 +57,8 @@ def display_metrics(metrics):
         ("CPU temperature", f"{temp:.1f} °C" if temp is not None else None, "Hottest CPU sensor"),
         ("Battery", f"{battery:.0f}%" if battery is not None else None,
          power_source_label(metrics.get("battery_power_source")) or "Charge level"),
+        ("Battery temperature", f"{battery_temp:.1f} °C" if battery_temp is not None else None, "Battery sensor"),
+        ("Battery power", f"{abs(battery_power):.2f} W" if battery_power is not None else None, power_detail),
         ("Uptime", format_uptime(uptime), "Since last boot"),
         ("Disk free", f"{disk / GIB:.1f} GiB" if disk is not None else None, "System filesystem"),
     )
@@ -287,8 +294,12 @@ def overview_context(snapshot_path):
     ssh_command = snapshot.get("ssh_command")
     if not isinstance(ssh_command, str) or len(ssh_command) > 180 or not ssh_command.isprintable():
         ssh_command = ""
+    tunnel_command = snapshot.get("home_assistant_tunnel_command")
+    if not isinstance(tunnel_command, str) or len(tunnel_command) > 512 or not tunnel_command.isprintable():
+        tunnel_command = ""
     return {
         "ssh_command": ssh_command,
+        "home_assistant_tunnel_command": tunnel_command,
         "source_label": "Stale snapshot" if stale else "Device snapshot",
         "snapshot_stale": stale,
         "collected_at": collected,

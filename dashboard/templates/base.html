@@ -15,6 +15,7 @@
       <div class="topbar-actions">
         <nav class="topbar-nav" aria-label="Portal">
           <a href="{% url 'overview' %}"{% if page == 'overview' %} aria-current="page"{% endif %}>Overview</a>
+          {% if user.is_superuser %}<a href="{% url 'history' %}"{% if page == 'history' %} aria-current="page"{% endif %}>History</a>{% endif %}
           <a href="{% url 'services' %}"{% if page == 'services' %} aria-current="page"{% endif %}>Services</a>
           <a href="{% url 'apps' %}"{% if page == 'apps' %} aria-current="page"{% endif %}>Apps</a>
           <a href="{% url 'events' %}"{% if page == 'events' %} aria-current="page"{% endif %}>Events</a>

@@ -4,12 +4,14 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
 from dashboard.views import apps, events, overview, services
+from dashboard.history import history
 from dashboard.device_settings import device_settings
 from dashboard.user_input import user_input
 
 
 urlpatterns = [
     path("", overview, name="overview"),
+    path("history/", history, name="history"),
     path("services/", services, name="services"),
     path("apps/", apps, name="apps"),
     path("events/", events, name="events"),

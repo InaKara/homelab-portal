@@ -15,6 +15,24 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 
+class HistoryTests(TestCase):
+    @patch("dashboard.history.read_history")
+    def test_only_admin_can_read_bounded_history(self, read):
+        url = reverse("history")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(get_user_model().objects.create_user(username="reader"))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        read.assert_not_called()
+        self.client.force_login(get_user_model().objects.create_superuser(username="operator"))
+        read.return_value = {"rows": [[1700000000, 5]], "events": [], "step": 5}
+        page = self.client.get(url, {"window": "invalid"})
+        read.assert_called_once_with("1")
+        self.assertContains(page, "history-grid")
+        self.assertIn("no-store", page["Cache-Control"])
+        read.side_effect = OSError
+        self.assertContains(self.client.get(url), "temporarily unavailable")
+
+
 class UserInputTests(TestCase):
     def test_only_an_authorized_csrf_protected_post_forwards_a_response(self):
         client = Client(enforce_csrf_checks=True)

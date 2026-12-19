@@ -60,6 +60,13 @@ h2 { font-size: 1.1rem; margin-bottom: .85rem; }
 section + section { margin-top: 2rem; }
 
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: .75rem; }
+.history-windows { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1.2rem; }
+.history-windows a { text-decoration: none; }
+.history-windows [aria-current] { color: var(--background); background: var(--accent); }
+.history-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
+.history-chart { min-width: 0; padding: 1rem; }
+.history-chart h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.history-chart div { position: relative; height: 15rem; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin: 0; }
 .metric { min-width: 0; padding: 1.05rem; }
 .metric dt, .metric-detail, .login-panel p { color: var(--muted); font-size: .9rem; }

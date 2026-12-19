@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% load static tz %}
+{% block title %}History | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading">
+    <h1>History</h1>
+    {% if last %}<span class="sample-label{% if stale %} state-warn{% endif %}">{% if stale %}Stale · {% endif %}Last interval {{ last|utc|date:"Y-m-d H:i:s" }} UTC</span>{% endif %}
+  </div>
+  <nav class="history-windows" aria-label="Time window">
+    {% for value, label in windows.items %}
+    <a class="button" href="?window={{ value }}"{% if window == value %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if unavailable %}<p class="panel source-message">History is temporarily unavailable.</p>
+  {% elif not last %}<p class="panel source-message">No measurements in this interval.</p>
+  {% else %}
+  <div class="history-grid" id="history-grid"></div>
+  <h2>Recent events</h2>
+  <div class="panel table-panel">
+    <table>
+      <thead><tr><th>Time (UTC)</th><th>Source</th><th>Event</th></tr></thead>
+      <tbody>
+        {% for at, origin, event in events %}
+        <tr><td>{{ at|utc|date:"Y-m-d H:i:s" }}</td><td>{{ origin }}</td><td>{{ event }}</td></tr>
+        {% empty %}<tr><td colspan="3">No changes in this interval.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ series|json_script:"history-data" }}
+  <script defer src="{% static 'dashboard/chart.umd.min.js' %}" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo="></script>
+  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-AMaSozvxyRUpnFuqv67yplUZ97H1zMnE0nKDYdRvqTE="></script>
+  {% endif %}
+</main>
+{% endblock %}

@@ -70,6 +70,8 @@ class UserInputTests(TestCase):
         page = client.get(url)
         self.assertContains(page, "Example &lt;script&gt;")
         self.assertContains(page, 'name="answer"', count=2)
+        self.assertContains(page, 'class="field"', count=2)
+        self.assertContains(page, 'class="login-form"')
         self.assertContains(page, 'inputmode="numeric"')
         self.assertIn("no-store", page["Cache-Control"])
         data = {"answer": ["example&+", "012345"]}

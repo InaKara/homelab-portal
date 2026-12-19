@@ -6,14 +6,16 @@
   <section class="panel login-panel" aria-label="Secure request">
     {% if state == 'waiting' and kind == 'fields' %}
       <p>{{ message }}</p>
-      <form method="post" autocomplete="off">
+      <form class="login-form" method="post" autocomplete="off">
         {% csrf_token %}
         {% if invalid %}<p role="alert">Check the format of each value and try again.</p>{% endif %}
         {% for field in fields %}
-          <label for="answer-{{ forloop.counter }}">{{ field.label }}</label>
-          <input id="answer-{{ forloop.counter }}" name="answer" type="password"
-                 minlength="{{ field.min }}" maxlength="{{ field.max }}" required
-                 {% if field.numeric %}inputmode="numeric" autocomplete="one-time-code"{% else %}autocomplete="off"{% endif %}>
+          <div class="field">
+            <label for="answer-{{ forloop.counter }}">{{ field.label }}</label>
+            <input id="answer-{{ forloop.counter }}" name="answer" type="password"
+                   minlength="{{ field.min }}" maxlength="{{ field.max }}" required
+                   {% if field.numeric %}inputmode="numeric" autocomplete="one-time-code"{% else %}autocomplete="off"{% endif %}>
+          </div>
         {% endfor %}
         <button type="submit" class="button">Send to 8T</button>
       </form>

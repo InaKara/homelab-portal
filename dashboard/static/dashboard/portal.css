@@ -50,6 +50,8 @@ pre.app-command { white-space: pre-wrap; }
 }
 .service-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; justify-content: space-between; margin-bottom: .5rem; }
 .service-heading h2 { margin: 0; }
+.service-heading h3 { margin: 0; font-size: 1rem; }
+.service-location { overflow-wrap: anywhere; }
 .service-location, .service-runbook { margin-top: .5rem; color: var(--muted); font-size: .9rem; }
 .service-runbook code { display: block; overflow-wrap: anywhere; }
 .overview { padding-block: 2.5rem 4rem; }
@@ -100,6 +102,7 @@ section + section { margin-top: 2rem; }
 .automation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; }
 .automation-card { padding: 1rem; }
 .automation-card h3 { margin: 0; }
+.automation-card a { display: inline-block; margin-top: .55rem; color: var(--accent); }
 .automation-card p, .automation-card dt { color: var(--muted); font-size: .9rem; }
 .automation-card dl { margin: .75rem 0 0; }
 .automation-card dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; padding: .55rem 0; border-top: 1px solid var(--border); }

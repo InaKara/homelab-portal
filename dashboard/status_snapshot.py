@@ -136,6 +136,18 @@ def display_inventory(inventory):
         ):
             continue
         row = {key: item[key] for key in fields}
+        group = item.get("group")
+        row["group"] = group if isinstance(group, str) and 0 < len(group) <= 60 else "Other services"
+        for flag in ("vault_configured", "ledvance_configured"):
+            if type(item.get(flag)) is bool:
+                row[flag] = item[flag]
+        tunnel = item.get("admin_tunnel")
+        if isinstance(tunnel, dict):
+            url, command = tunnel.get("url"), tunnel.get("command")
+            if (isinstance(url, str) and re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{3,4}/[a-zA-Z0-9_/-]*", url)
+                    and isinstance(command, str) and len(command) <= 180
+                    and re.fullmatch(r"\.\\[A-Za-z0-9_\\-]+\.ps1(?: [A-Za-z0-9_-]+)+", command)):
+                row["admin_tunnel"] = {"url": url, "command": command}
         if isinstance(item.get("detail"), str):
             row["detail"] = item["detail"]
         channels = item.get("notification_channels")
@@ -264,12 +276,20 @@ def event_context(raw):
     }
 
 
-def automation_context(snapshot, services, stale, jobs):
+def automation_context(snapshot, services, stale, jobs, inventory):
     protection = snapshot.get("battery_protection")
     if not isinstance(protection, dict):
         protection = {}
     monitor = services.get("battery_monitor")
     timer = services.get("qnap_backup")
+    sync = services.get("syncthing")
+    by_name = {row["name"]: row for row in inventory or ()}
+
+    def scope(service, key, enabled, disabled):
+        value = by_name.get(service, {}).get(key)
+        if stale or value is None:
+            return "Unknown"
+        return enabled if value else disabled
 
     def configuration(key):
         value = protection.get(key)
@@ -282,6 +302,12 @@ def automation_context(snapshot, services, stale, jobs):
             monitor, "Unknown") if not stale and isinstance(monitor, str) else "Unknown",
         "thermal": configuration("thermal_configured"),
         "low_charge": configuration("low_charge_configured"),
+        "ledvance": scope("Battery monitor", "ledvance_configured", "Configured", "Not configured"),
+        "vault": scope("QNAP backup", "vault_configured", "Included", "Outside required scope"),
+        "syncthing": {"active": "Running", "inactive": "Stopped", "failed": "Failed"}.get(
+            sync, "Unknown") if not stale and isinstance(sync, str) else "Unknown",
+        "has_sync": "syncthing" in services,
+        "sync_access": "admin_tunnel" in by_name.get("Syncthing", {}),
         "backup_timer": {"active": "Scheduled", "inactive": "Stopped", "failed": "Failed"}.get(
             timer, "Unknown") if not stale and isinstance(timer, str) else "Unknown",
         "backup": next((job for job in jobs or () if job["key"] == "qnap_backup"), {}),
@@ -322,6 +348,7 @@ def overview_context(snapshot_path):
     if not isinstance(tunnel_command, str) or len(tunnel_command) > 512 or not tunnel_command.isprintable():
         tunnel_command = ""
     events = event_context(snapshot.get("events"))
+    inventory = inventory_context(snapshot.get("service_inventory"))
     return {
         "ssh_command": ssh_command,
         "home_assistant_tunnel_command": tunnel_command,
@@ -330,7 +357,7 @@ def overview_context(snapshot_path):
         "collected_at": collected,
         "metrics": display_metrics(metrics),
         "containers": display_containers(snapshot.get("containers")),
-        **inventory_context(snapshot.get("service_inventory")),
+        **inventory,
         **events,
-        "automation": automation_context(snapshot, services, stale, events.get("job_history")),
+        "automation": automation_context(snapshot, services, stale, events.get("job_history"), inventory["service_inventory"]),
     }

@@ -28,15 +28,24 @@ def services(request):
     inventory = context.get("service_inventory")
     if notifications_only and inventory is not None:
         context["service_inventory"] = [row for row in inventory if row.get("notification_channels")]
+    grouped = {}
+    for row in context.get("service_inventory") or ():
+        grouped.setdefault(row["group"], []).append(row)
     return render(request, "dashboard/services.html", {
         **context, "page": "services", "notifications_only": notifications_only,
+        "service_groups": grouped.items(),
     })
 
 
 @login_required
 def apps(request):
     """Open configured applications from the signed-in portal."""
-    return render(request, "dashboard/apps.html", {**snapshot_context(), "page": "apps"})
+    context = snapshot_context()
+    if request.user.is_superuser:
+        tunnels = [row for row in context.get("service_inventory") or ()
+                   if "admin_tunnel" in row and "app_url" not in row]
+        context["applications"] = [*context["applications"], *tunnels]
+    return render(request, "dashboard/apps.html", {**context, "page": "apps"})
 
 
 @login_required

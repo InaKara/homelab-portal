@@ -236,6 +236,53 @@ class ServicesTests(TestCase):
         response = self.client.get(reverse("services"))
         self.assertRedirects(response, "/login/?next=/services/")
 
+    def test_grouped_services_automation_and_private_tunnels(self):
+        captured = datetime.now(timezone.utc)
+        base = {"purpose": "Test", "location": "Host", "state": "active", "runbook": "sample.md"}
+        command = r".\tools\ssh-example.ps1 -Transport Tailscale -Syncthing"
+        tunnel = {"command": command, "url": "http://127.0.0.1:18384/"}
+        rows = [
+            {**base, "group": "Data", "name": "Syncthing", "admin_tunnel": tunnel},
+            {**base, "group": "Monitoring", "name": "Grafana",
+             "admin_tunnel": {"command": r".\tools\ssh-example.ps1 -Grafana", "url": "http://127.0.0.1:13000/d/demo/"}},
+            {**base, "group": "Data", "name": "QNAP backup", "vault_configured": True},
+            {**base, "group": "Automation", "name": "Battery monitor", "ledvance_configured": True},
+            {**base, "group": "Automation", "name": "User input", "notification_channels": ["Pushover"]},
+            {**base, "name": "Unsafe link", "admin_tunnel": {**tunnel, "url": "http://127.0.0.1:1234@bad.test/"}},
+            {**base, "name": "Unsafe command", "admin_tunnel": {**tunnel, "command": command + "; invalid"}},
+        ]
+        data = {"schema_version": 1, "collected_at": captured.isoformat(), "metrics": {},
+                "services": {"syncthing": "active"}, "service_inventory": rows}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            with override_settings(STATUS_SNAPSHOT_FILE=str(path)):
+                self.client.force_login(self.account)
+                services = self.client.get(reverse("services"))
+                self.assertContains(services, ">Data</h2>", count=1)
+                self.assertContains(services, "Other services")
+                filtered = self.client.get(reverse("services"), {"notifications": "1"})
+                self.assertContains(filtered, "User input")
+                self.assertNotContains(filtered, "Monitoring")
+                self.assertNotContains(filtered, "Syncthing")
+                reader = self.client.get(reverse("apps"))
+                self.assertNotContains(reader, command)
+                self.assertNotContains(reader, "127.0.0.1")
+                self.client.force_login(get_user_model().objects.create_superuser(username="tunnel-operator"))
+                apps = self.client.get(reverse("apps"))
+                self.assertContains(apps, command)
+                self.assertContains(apps, tunnel["url"])
+                self.assertContains(apps, "Open Grafana through SSH")
+                self.assertNotContains(apps, "Unsafe")
+                overview = self.client.get(reverse("overview"))
+                for label in ("Obsidian Vault", "Included", "Running", "LEDVANCE", "Configured", "#syncthing"):
+                    self.assertContains(overview, label)
+                data["collected_at"] = (captured - timedelta(minutes=4)).isoformat()
+                path.write_text(json.dumps(data), encoding="utf-8")
+                stale = self.client.get(reverse("overview"))
+                for label in ("Included", "Running", "Configured"):
+                    self.assertNotContains(stale, label)
+
     def test_stale_snapshot_keeps_stopped_and_missing_entries(self):
         self.client.force_login(self.account)
         with TemporaryDirectory() as directory:

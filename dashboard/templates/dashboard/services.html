@@ -17,11 +17,14 @@
   </nav>
   {% endif %}
   {% if service_inventory %}
+  {% for group, members in service_groups %}
+  <section aria-labelledby="group-{{ forloop.counter }}">
+  <h2 id="group-{{ forloop.counter }}">{{ group }}</h2>
   <ul class="service-list">
-    {% for service in service_inventory %}
+    {% for service in members %}
     <li class="panel service-card">
       <div class="service-heading">
-        <h2>{{ service.name }}</h2>
+        <h3>{{ service.name }}</h3>
         <span class="state state-{{ service.tone }}">{{ service.state }}</span>
       </div>
       <p>{{ service.purpose }}</p>
@@ -34,6 +37,8 @@
     </li>
     {% endfor %}
   </ul>
+  </section>
+  {% endfor %}
   {% elif notifications_only and service_inventory is not None %}
     <p class="panel source-message">No notification services are available in the host inventory.</p>
   {% else %}

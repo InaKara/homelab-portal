@@ -32,6 +32,14 @@ timestamp for that file. Snapshots older than three minutes are marked stale.
 Missing or invalid snapshots are shown as unavailable. Snapshots can include an optional `containers` list with each
 running container's `name`, `cpu`, `memory_used`, and `memory_limit`.
 Container readings share the snapshot timestamp.
+
+Each optional `service_inventory` entry can include a `group` label. The
+notification filter keeps only groups with matching services. A local
+`admin_tunnel` contains a loopback HTTP URL and a relative PowerShell
+command. Only administrators see tunnel cards in Apps. The browser does
+not run the command. It opens the local address after the administrator
+starts the tunnel. The automation cards show service state and configured
+backup or emergency actions. They cannot confirm peer sync or relay state.
 Keep actual device snapshots in the ignored `runtime/` directory.
 
 A snapshot uses `schema_version: 1`, a timezone-aware ISO 8601 `collected_at`

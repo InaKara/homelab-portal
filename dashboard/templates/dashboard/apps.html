@@ -13,14 +13,20 @@
   {% if applications or ssh_command and user.is_superuser %}
   <ul class="service-list">
     {% for app in applications %}
-    <li class="panel service-card app-card">
+    <li class="panel service-card app-card" id="{{ app.name|slugify }}">
       <div class="service-heading">
         <h2>{{ app.name }}</h2>
         <span class="state state-{{ app.tone }}">{{ app.state }}</span>
       </div>
       <p>{{ app.purpose }}</p>
-      <p class="app-access">{{ app.app_access }}</p>
-      <a class="button button-primary app-action" href="{{ app.app_url }}" rel="noreferrer">Open {{ app.name }}</a>
+      {% if app.app_url %}
+        <p class="app-access">{{ app.app_access }}</p>
+        <a class="button button-primary app-action" href="{{ app.app_url }}" rel="noreferrer">Open {{ app.name }}</a>
+      {% elif user.is_superuser and app.admin_tunnel %}
+        <p class="app-access">Connect to Tailscale. Run this in PowerShell from the homelab folder and keep the window open.</p>
+        <pre class="app-command"><code>{{ app.admin_tunnel.command }}</code></pre>
+        <a class="button button-primary app-action" href="{{ app.admin_tunnel.url }}" rel="noreferrer">Open {{ app.name }} through SSH</a>
+      {% endif %}
       {% if user.is_superuser and app.name == 'Home Assistant' and home_assistant_tunnel_command %}
       <h3>Remote access over Tailscale</h3>
       <p>Copy the command into Windows PowerShell while Tailscale is connected. Leave PowerShell open.</p>

@@ -38,12 +38,24 @@
         <dl>
           <div><dt>Battery monitor</dt><dd>{{ automation.monitor }}</dd></div>
           <div><dt>Thermal shutdown setting</dt><dd>{{ automation.thermal }}</dd></div>
+          <div><dt>LEDVANCE emergency switch-off</dt><dd>{{ automation.ledvance }}</dd></div>
           <div><dt>Low-battery shutdown setting</dt><dd>{{ automation.low_charge }}</dd></div>
         </dl>
       </article>
+      {% if automation.has_sync %}
+      <article class="panel automation-card">
+        <h3>Obsidian Vault</h3>
+        <p>Syncthing shares notes and attachments. Check individual devices in Syncthing for pending changes.</p>
+        <dl>
+          <div><dt>Syncthing service</dt><dd>{{ automation.syncthing }}</dd></div>
+          <div><dt>Daily QNAP backup</dt><dd>{{ automation.vault }}</dd></div>
+        </dl>
+        {% if user.is_superuser and automation.sync_access %}<a href="{% url 'apps' %}#syncthing">Syncthing access</a>{% endif %}
+      </article>
+      {% endif %}
       <article class="panel automation-card">
         <h3>QNAP backup</h3>
-        <p>A daily timer runs the backup and verifies the recovery point.</p>
+        <p>The daily job verifies the recovery point on QNAP.</p>
         <dl>
           <div><dt>Timer</dt><dd>{{ automation.backup_timer }}</dd></div>
           <div><dt>Last attempt</dt><dd>{{ automation.backup.attempt.result|default:"Unknown" }}</dd></div>

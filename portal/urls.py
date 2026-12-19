@@ -7,6 +7,7 @@ from dashboard.views import apps, events, overview, services
 from dashboard.history import history, logs
 from dashboard.device_settings import device_settings
 from dashboard.user_input import user_input
+from dashboard.project import configuration, documentation
 
 
 urlpatterns = [
@@ -15,6 +16,9 @@ urlpatterns = [
     path("events/logs/", logs, name="logs"),
     path("services/", services, name="services"),
     path("apps/", apps, name="apps"),
+    path("docs/", documentation, name="documentation"),
+    path("docs/<path:name>", documentation, name="document"),
+    path("configuration/", configuration, name="configuration"),
     path("events/", events, name="events"),
     path("requests/<str:identifier>/", user_input, name="user_input"),
     path("settings/", device_settings, name="device_settings"),

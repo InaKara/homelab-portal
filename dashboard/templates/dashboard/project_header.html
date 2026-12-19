@@ -1,0 +1,13 @@
+{% load tz %}
+<div class="page-heading project-head">
+  <h1>{% if page == 'configuration' %}Configuration checks{% else %}Documentation{% endif %}</h1>
+  {% if revision %}
+  <span class="sample-label{% if stale %} state-warn{% endif %}">{% if stale %}Stale · {% endif %}main · {{ revision }}</span>
+  <p class="snapshot-time">Read only · Checked <time datetime="{{ checked_at|utc|date:'c' }}">{{ checked_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>
+  {% endif %}
+</div>
+<nav aria-label="Project" class="history-windows">
+  <a class="button" href="{% url 'documentation' %}"{% if page == 'documentation' %} aria-current="page"{% endif %}>Documents</a>
+  <a class="button" href="{% url 'configuration' %}"{% if page == 'configuration' %} aria-current="page"{% endif %}>Configuration checks</a>
+</nav>
+{% if not revision %}<p class="panel source-message">The private project report is unavailable.</p>{% endif %}

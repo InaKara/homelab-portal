@@ -19,6 +19,7 @@
           <a href="{% url 'services' %}"{% if page == 'services' %} aria-current="page"{% endif %}>Services</a>
           <a href="{% url 'apps' %}"{% if page == 'apps' %} aria-current="page"{% endif %}>Apps</a>
           <a href="{% url 'events' %}"{% if page == 'events' %} aria-current="page"{% endif %}>Events</a>
+          {% if user.is_superuser %}<a href="{% url 'documentation' %}"{% if page == 'documentation' or page == 'configuration' %} aria-current="page"{% endif %}>Documentation</a>{% endif %}
           {% if user.is_superuser %}<a href="{% url 'device_settings' %}"{% if page == 'settings' %} aria-current="page"{% endif %}>Settings</a>{% endif %}
         </nav>
         <form action="{% url 'logout' %}" method="post">

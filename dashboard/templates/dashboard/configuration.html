@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Configuration checks | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  {% include 'dashboard/project_header.html' %}
+  {% if revision %}
+    <p class="panel source-message">Checks installed files against private main. Templates and user settings are checked for permissions only. Planned changes and hardware artifacts are listed separately. No changes are applied.</p>
+    <nav class="history-windows" aria-label="Filter results">
+      {% for key, label, count in filters %}
+      <a class="button" href="?show={{ key }}"{% if key == selection %} aria-current="page"{% endif %}>{{ label }} · {{ count }}</a>
+      {% endfor %}
+    </nav>
+    {% if rows %}
+    <div class="panel table-panel">
+      <table class="config-checks">
+        <thead><tr><th scope="col">Component and source</th><th scope="col">Result</th><th scope="col">Differences</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.id }}<code>{{ row.source }}</code></td>
+            <td><span class="state state-{{ row.tone }}">{{ row.label }}</span></td>
+            <td>{{ row.changes|join:", "|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="panel source-message">No checks in this category.</p>{% endif %}
+  {% endif %}
+</main>
+{% endblock %}

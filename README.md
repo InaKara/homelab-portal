@@ -51,6 +51,14 @@ as unavailable. Snapshots can include an optional `containers` list with each
 running container's `name`, `cpu`, `memory_used`, and `memory_limit`.
 Container readings share the snapshot timestamp.
 
+## Operator documentation
+
+The host may provide a read-only `project/report.json` beside the status
+snapshot. Version 1 contains a Git revision, UTC check time, a dictionary of
+approved Markdown documents, and metadata-only configuration results. Only
+administrators can open these pages. The portal never reads a checkout,
+follows a filesystem path from a URL, or applies configuration changes.
+
 ## Run tests
 
 ```powershell

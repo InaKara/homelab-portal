@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 
 from dashboard.status_snapshot import JOB_LABELS, overview_context
+from dashboard.project import doc_link, load_report
 
 
 def snapshot_context():
@@ -29,7 +30,10 @@ def services(request):
     if notifications_only and inventory is not None:
         context["service_inventory"] = [row for row in inventory if row.get("notification_channels")]
     grouped = {}
+    report = load_report() if request.user.is_superuser else None
     for row in context.get("service_inventory") or ():
+        if report:
+            row["guide"] = doc_link(row["runbook"], "", report["documents"])
         grouped.setdefault(row["group"], []).append(row)
     return render(request, "dashboard/services.html", {
         **context, "page": "services", "notifications_only": notifications_only,

@@ -27,6 +27,12 @@ class HistoryTests(TestCase):
         read.return_value = {"rows": [[1700000000, 5]], "events": [], "step": 5}
         page = self.client.get(url, {"window": "invalid"})
         read.assert_called_once_with("1")
+        read.reset_mock()
+        self.assertEqual(self.client.get(url, {"start": "0", "end": "100"}).status_code, 400)
+        read.assert_not_called()
+        self.assertContains(self.client.get(url, {"start": "1700000000", "end": "1700000500",
+                                                  "metric": "cpu0"}), "Time zone")
+        self.assertEqual(json.loads(read.call_args.args[0])["metric"], "cpu0")
         self.assertContains(page, "history-grid")
         self.assertIn("no-store", page["Cache-Control"])
         read.side_effect = OSError

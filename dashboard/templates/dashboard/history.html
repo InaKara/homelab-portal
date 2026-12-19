@@ -12,24 +12,43 @@
     <a class="button" href="?window={{ value }}"{% if window == value %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
-  {% if unavailable %}<p class="panel source-message">History is temporarily unavailable.</p>
-  {% elif not last %}<p class="panel source-message">No measurements in this interval.</p>
+{% if invalid %}<p class="panel source-message">Choose a past interval of up to 366 days.</p>
+  {% elif unavailable %}<p class="panel source-message">History is temporarily unavailable.</p>
   {% else %}
+  <form id="range" class="history-tools">
+    <label>From<input type="datetime-local" step="1" id="from" required></label>
+    <label>To<input type="datetime-local" step="1" id="to" required></label>
+    <label>Time zone<select id="zone"><option value="UTC">UTC</option><option value="local">Local</option></select></label>
+    <button class="button">Apply</button>
+    <button type="button" class="button" id="live">Live · 30s</button>
+  </form>
+  <nav class="history-windows" aria-label="Chart navigation">
+    <button class="button" id="earlier">← Earlier</button>
+    <button class="button" id="closer">Zoom in</button>
+    <button class="button" id="wider">Zoom out</button>
+    <button class="button" id="later">Later →</button>
+  </nav>
+  <div class="history-tools">
+    <label>Container<select id="container">{% for name in series.containers %}<option{% if name == series.container %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>Sensor or CPU core<select id="metric">{% for name in series.metrics %}<option{% if name == series.metric %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  </div>
+  <div id="jobs"></div>
+  {% if not last %}<p class="panel source-message">No measurements in this interval.</p>{% endif %}
   <div class="history-grid" id="history-grid"></div>
-  <h2>Recent events</h2>
+  <div class="history-tools">
+    <h2>Events</h2>
+    <label>Source<select id="origin"><option value="">All sources</option></select></label>
+    <label>Filter<input type="search" id="filter" placeholder="Find an event"></label>
+  </div>
   <div class="panel table-panel">
     <table>
-      <thead><tr><th>Time (UTC)</th><th>Source</th><th>Event</th></tr></thead>
-      <tbody>
-        {% for at, origin, event in events %}
-        <tr><td>{{ at|utc|date:"Y-m-d H:i:s" }}</td><td>{{ origin }}</td><td>{{ event }}</td></tr>
-        {% empty %}<tr><td colspan="3">No changes in this interval.</td></tr>{% endfor %}
-      </tbody>
+      <thead><tr><th>Time</th><th>Source</th><th>Event</th></tr></thead>
+      <tbody id="event-list"></tbody>
     </table>
   </div>
   {{ series|json_script:"history-data" }}
   <script defer src="{% static 'dashboard/chart.umd.min.js' %}" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo="></script>
-  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-AMaSozvxyRUpnFuqv67yplUZ97H1zMnE0nKDYdRvqTE="></script>
+  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-6NOZEqrlUD5o3gkWWD3qbn9yMKRPqmng5gripGs1x+8="></script>
   {% endif %}
 </main>
 {% endblock %}

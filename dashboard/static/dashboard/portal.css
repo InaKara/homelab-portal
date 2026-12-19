@@ -67,6 +67,18 @@ section + section { margin-top: 2rem; }
 .history-chart { min-width: 0; padding: 1rem; }
 .history-chart h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
 .history-chart div { position: relative; height: 15rem; }
+.history-tools { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+.history-tools label { display: grid; gap: .25rem; min-width: 0; color: var(--muted); font-size: .9rem; }
+.history-tools :is(input, select) { min-width: 0; max-width: 100%; padding: .6rem; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: .5rem; }
+.history-link { background: transparent; color: var(--accent); border: 0; cursor: pointer; padding: .35rem 0; text-align: left; text-decoration: underline; }
+.selected-job { background: #244032; }
+#jobs { margin-bottom: 1rem; }
+#jobs td { white-space: nowrap; }
+.history-tools h2 { margin: 0 auto 0 0; align-self: center; }
+@media (max-width: 540px) {
+  .history-tools label { width: 100%; }
+  .history-windows .button { font-size: .88rem; padding-inline: .6rem; }
+}
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin: 0; }
 .metric { min-width: 0; padding: 1.05rem; }
 .metric dt, .metric-detail, .login-panel p { color: var(--muted); font-size: .9rem; }

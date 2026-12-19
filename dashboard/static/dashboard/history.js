@@ -1,29 +1,159 @@
 (() => {
-  const {rows, step} = JSON.parse(document.getElementById('history-data').textContent);
+  const get = id => document.getElementById(id);
+  const data = JSON.parse(get('history-data').textContent);
+  const {rows, step, start, end, jobs, events} = data;
+  const params = new URLSearchParams(location.search);
+  const local = params.get('zone') === 'local';
+  const live = params.get('live') === '1';
+  const span = end - start;
   const charts = [];
-  const time = new Intl.DateTimeFormat(undefined, {
-    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC'
-  });
-  const colors = ['#9be0ab', '#f5b979'];
-  const measurements = [
-    ['Temperature', '°C', [['CPU peak', 2], ['Battery peak', 3]]],
-    ['Utilization', '%', [['CPU', 1], ['Memory', 6]]],
-    ['Battery level', '%', [['Charge', 4]]],
-    ['Net battery power', 'W', [['Positive while charging', 5]]],
-    ['Wi-Fi', 'MB/s', [['Download', 7], ['Upload', 8]]],
-    ['Disk', 'MB/s', [['Read', 9], ['Write', 10]]]
-  ];
-  const grid = document.getElementById('history-grid');
-  const points = [];
-  rows.forEach((row, i) => {
-    if (i && row[0] - rows[i - 1][0] > step * 1.5) points.push([row[0] - step]);
-    points.push(row);
-  });
-  for (const [title, unit, fields] of measurements) {
+  const colors = ['#9be0ab', '#f5b979', '#80bef8', '#e6a6df'];
+
+  function stamp(seconds) {
+    const date = new Date(seconds * 1000);
+    if (local) date.setTime(date.getTime() - date.getTimezoneOffset() * 60000);
+    return date.toISOString().slice(0, 19);
+  }
+  function navigate(changes) {
+    const query = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value == null) query.delete(key);
+      else query.set(key, value);
+    }
+    location.search = query.toString();
+  }
+  function range(a, b, job = null) {
+    const until = Math.min(Math.round(b), Math.floor(Date.now() / 1000));
+    const since = Math.max(Math.round(a), until - 366 * 86400);
+    if (since < until) navigate({start: since, end: until, job, live: null, window: null});
+  }
+  get('from').value = stamp(start);
+  get('to').value = stamp(end);
+  get('zone').value = local ? 'local' : 'UTC';
+  for (const key of ['zone', 'metric', 'container']) {
+    get(key).onchange = event => navigate({[key]: event.target.value});
+  }
+  for (const link of document.querySelectorAll('a[href^="?window="]')) {
+    link.onclick = event => {
+      event.preventDefault();
+      navigate({window: new URL(link.href).searchParams.get('window'), start: null, end: null, job: null});
+    };
+  }
+  get('range').onsubmit = event => {
+    event.preventDefault();
+    const seconds = field => Date.parse(get(field).value + (local ? '' : 'Z')) / 1000;
+    const a = seconds('from'), b = seconds('to');
+    if (a >= b || b - a > 366 * 86400 || a * 1000 >= Date.now()) {
+      get('to').setCustomValidity('Select a past interval of up to 366 days.');
+      get('to').reportValidity();
+      return;
+    }
+    range(a, b);
+  };
+  get('range').oninput = () => get('to').setCustomValidity('');
+  get('earlier').onclick = () => range(start - span, start);
+  get('later').onclick = () => {
+    const until = Math.min(end + span, Math.floor(Date.now() / 1000));
+    range(until - span, until);
+  };
+  get('closer').disabled = span <= 30;
+  get('closer').onclick = () => range(start + span / 4, end - span / 4);
+  get('wider').onclick = () => range(start - span / 2, end + span / 2);
+  get('live').textContent = live ? 'Pause' : 'Live · 30s';
+  get('live').onclick = () => live ? range(start, end) :
+    navigate({live: 1, start: null, end: null, job: null, window: params.get('window') || '1'});
+  if (live) setInterval(() => {
+    if (!document.hidden && document.activeElement === document.body) location.reload();
+  }, 30000);
+
+  function table(parent, labels) {
+    const heading = document.createElement('h2');
+    heading.textContent = 'Jobs';
+    const wrap = document.createElement('div');
+    wrap.className = 'panel table-panel';
+    const element = document.createElement('table');
+    const header = element.createTHead().insertRow();
+    for (const text of labels) {
+      const th = document.createElement('th');
+      th.textContent = text;
+      header.append(th);
+    }
+    wrap.append(element);
+    parent.append(heading, wrap);
+    return element.createTBody();
+  }
+  function rowLink(body, label, callback, cells) {
+    const row = body.insertRow();
+    const button = document.createElement('button');
+    button.className = 'history-link';
+    button.textContent = label;
+    button.onclick = callback;
+    row.insertCell().append(button);
+    for (const cell of cells) row.insertCell().textContent = cell ?? '—';
+    return row;
+  }
+  if (jobs.length) {
+    const body = table(get('jobs'), ['Job', 'Start', 'Duration', 'State', 'Copied', 'Skipped', 'MB', 'CPU s', 'Peak process MiB']);
+    for (const [id, name, a, b, result, error, copied, skipped, bytes, cpu, peak] of jobs) {
+      const until = b ?? (result === 'running' ? end : a);
+      const row = rowLink(body, name, () => range(a - 900, until + 900, id),
+        [stamp(a).replace('T',' '), b ? (b - a) + ' s' : null, error || result, copied, skipped,
+         bytes == null ? null : (bytes / 1e6).toFixed(2), cpu?.toFixed(2), peak?.toFixed(1)]);
+      if (params.get('job') === id) row.className = 'selected-job';
+    }
+  }
+  const source = get('origin');
+  for (const name of new Set(events.map(event => event[1]))) source.add(new Option(name, name));
+  function showEvents() {
+    const body = get('event-list');
+    body.replaceChildren();
+    for (const [at, name, message] of events) {
+      if (source.value && source.value !== name) continue;
+      if (!(name + ' ' + message).toLowerCase().includes(get('filter').value.toLowerCase())) continue;
+      rowLink(body, stamp(at).replace('T',' '), () => range(at - 900, at + 900), [name, message]);
+    }
+    if (!body.rows.length) {
+      const cell = body.insertRow().insertCell();
+      cell.colSpan = 3;
+      cell.textContent = 'No matching events.';
+    }
+  }
+  get('filter').oninput = source.onchange = showEvents;
+  showEvents();
+  if (!rows.length) return;
+
+  const bands = {
+    id: 'jobs',
+    beforeDatasetsDraw(chart) {
+      const {ctx, chartArea: area, scales: {x}} = chart;
+      const pixel = ts => Math.max(area.left, Math.min(area.right, x.getPixelForValue(ts)));
+      ctx.save();
+      for (const [id, , a, b, result] of jobs) {
+        ctx.fillStyle = result === 'failed' ? '#ed716333' : '#7fbaff26';
+        if (params.get('job') === id) ctx.fillStyle = '#7fbaff44';
+        const until = b ?? (result === 'running' ? end : a);
+        ctx.fillRect(pixel(a), area.top, Math.max(2, pixel(until) - pixel(a)), area.height);
+      }
+      for (const [at, origin] of events) {
+        if (!['alarm','System','power','History'].includes(origin)) continue;
+        ctx.fillStyle = origin === 'alarm' ? '#ff9e75aa' : '#d1e4d44d';
+        ctx.fillRect(pixel(at), area.top, 1, area.height);
+      }
+      ctx.restore();
+    }
+  };
+  const grid = get('history-grid');
+  function chart(title, unit, fields, samples = rows, interval = step) {
+    if (!samples.some(row => fields.some(([, column]) => row[column] != null))) return;
+    const points = [];
+    samples.forEach((row, i) => {
+      if (i && row[0] - samples[i - 1][0] > interval * 1.5) points.push([row[0] - interval]);
+      points.push(row);
+    });
     const card = document.createElement('section');
     card.className = 'panel history-chart';
     const heading = document.createElement('h2');
-    heading.textContent = title + ' · ' + unit;
+    heading.textContent = title + (unit ? ' · ' + unit : '');
     const plot = document.createElement('div');
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', title);
@@ -32,38 +162,68 @@
     card.append(heading, plot);
     grid.append(card);
     const datasets = fields.map(([label, column], i) => ({
+      stepped: title === 'Power source' ? 'after' : false,
       label, borderColor: colors[i], backgroundColor: colors[i], borderWidth: 2,
-      pointRadius: rows.length < 3 ? 3 : 0, pointHoverRadius: 4,
-      data: points.map(row => ({x: row[0], y: row[column] ?? null}))
+      pointRadius: points.length < 3 ? 3 : 0, pointHoverRadius: 4,
+      data: points.map(row => ({x: Math.max(start, row[0]), y: row[column] ?? null}))
     }));
     charts.push(new Chart(canvas, {
-      type: 'line', data: {datasets},
+      type: 'line', data: {datasets}, plugins: [bands],
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         interaction: {mode: 'index', intersect: false},
         onHover(event, items, active) {
           if (!items.length) return;
-          const index = items[0].index;
-          for (const chart of charts) {
-            if (chart === active) continue;
-            const selected = chart.data.datasets.map((_, datasetIndex) => ({datasetIndex, index}));
-            chart.setActiveElements(selected);
-            chart.tooltip.setActiveElements(selected, {x: chart.scales.x.getPixelForValue(points[index][0]), y: 0});
-            chart.update('none');
+          const at = points[items[0].index][0];
+          for (const other of charts) {
+            if (other === active) continue;
+            const series = other.data.datasets[0].data;
+            const index = series.findLastIndex(p => p.x <= at);
+            const selected = index < 0 ? [] : other.data.datasets.flatMap((d, datasetIndex) =>
+              d.data[index].y == null ? [] : [{datasetIndex, index}]);
+            other.setActiveElements(selected);
+            other.tooltip.setActiveElements(selected, {x: other.scales.x.getPixelForValue(at), y: 0});
+            other.update('none');
           }
         },
         plugins: {
           legend: {labels: {color: '#c7dacf', boxWidth: 12}},
           tooltip: {callbacks: {
-            title: items => items.length ? new Date(items[0].parsed.x * 1000).toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : '',
+            title: items => items.length ? stamp(items[0].parsed.x).replace('T', ' ') : '',
             label: item => item.dataset.label + ' ' + item.parsed.y.toFixed(2) + ' ' + unit
           }}
         },
         scales: {
-          x: {type: 'linear', ticks: {maxTicksLimit: 4, color: '#a7baac', callback: v => time.format(v * 1000)}, grid: {display: false}},
+          x: {type: 'linear', min: start, max: end, ticks: {maxTicksLimit: 5, color: '#a7baac',
+            callback: v => span >= 86400 ? stamp(v).slice(5, 10) : stamp(v).slice(11, 16)}, grid: {display: false}},
           y: {ticks: {color: '#a7baac'}, grid: {color: '#314039'}}
         }
       }
     }));
   }
+  for (const row of rows) {
+    for (const state of ['battery', 'adapter', 'charging']) {
+      row.push(row[24] ? Number(row[24] === state) : null);
+    }
+  }
+  chart('Temperature', '°C', [['CPU peak', 2], ['Battery peak', 3]]);
+  chart('Utilization', '%', [['CPU', 1], ['Memory', 6]]);
+  chart('Battery level', '%', [['Charge', 4], ['Lower limit', 13], ['Upper limit', 14]]);
+  chart('Net battery power', 'W', [['Positive while charging', 5]]);
+  chart('Wi-Fi', 'MB/s', [['Download', 7], ['Upload', 8]]);
+  chart('Disk', 'MB/s', [['Read', 9], ['Write', 10]]);
+  const slow = (title, unit, label, column) => chart(title, unit, [[label, column]], data.workloads, Math.max(step, 60));
+  slow('Container CPU', '%', data.container, 3);
+  slow('Container memory', 'MiB', data.container, 4);
+  slow('Load average', '', '1 minute', 1);
+  slow('Storage', 'GiB', 'Free', 2);
+  chart('Sensor', /^cpu\d+$/.test(data.metric) ? '%' : /^policy/.test(data.metric) ? 'MHz' : '°C', [[data.metric, 19]]);
+  chart('Memory', 'MiB', [['Cache', 15], ['Swap', 16]]);
+  chart('Battery voltage', 'V', [['Voltage', 11]]);
+  chart('Battery current', 'A', [['Current', 12]]);
+  chart('Power source', '', [['Battery', 25], ['Adapter', 26], ['Charging', 27]]);
+  chart('Battery capacity', 'mAh', [['Full', 22], ['Design', 23]]);
+  chart('Charge cycles', '', [['Cycles', 21]]);
+  chart('Collector CPU', '%', [['CPU', 17]]);
+  chart('Collector memory', 'MiB', [['Resident', 18]]);
 })();

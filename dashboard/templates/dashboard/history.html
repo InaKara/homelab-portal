@@ -5,6 +5,7 @@
 <main class="shell overview">
   <div class="page-heading">
     <h1>History</h1>
+    {% if series.end %}<a class="button" href="{% url 'logs' %}?start={{ series.start }}&amp;end={{ series.end }}&amp;source={{ log_source|urlencode }}">System logs{% if log_source %} · {{ log_source }}{% endif %}</a>{% endif %}
     {% if last %}<span class="sample-label{% if stale %} state-warn{% endif %}">{% if stale %}Stale · {% endif %}Last interval {{ last|utc|date:"Y-m-d H:i:s" }} UTC</span>{% endif %}
   </div>
   <nav class="history-windows" aria-label="Time window">
@@ -33,8 +34,22 @@
     <label>Sensor or CPU core<select id="metric">{% for name in series.metrics %}<option{% if name == series.metric %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
   </div>
   <div id="jobs"></div>
+  {% if series.resolution %}
+  <p class="snapshot-time">{{ series.samples }} samples · {% if series.resolution == 3600 %}Hourly summaries{% elif series.resolution == 60 %}Minute summaries{% else %}Raw measurements{% endif %} · {{ series.step }} s per chart interval</p>
+  {% endif %}
   {% if not last %}<p class="panel source-message">No measurements in this interval.</p>{% endif %}
   <div class="history-grid" id="history-grid"></div>
+  {% if storage %}
+  <section>
+    <div class="section-header"><h2>History storage</h2><span class="snapshot-time">{{ storage.at|utc|date:"Y-m-d H:i" }} UTC</span></div>
+    <dl class="panel source-message metrics">
+      <div class="metric"><dt>Database total</dt><dd>{{ storage.total|filesizeformat }}</dd></div>
+      <div class="metric"><dt>Raw measurements</dt><dd>{{ storage.raw|filesizeformat }}</dd></div>
+      <div class="metric"><dt>Summaries</dt><dd>{{ storage.summaries|filesizeformat }}</dd></div>
+      <div class="metric"><dt>System logs</dt><dd>{{ storage.diagnostics|filesizeformat }}</dd></div>
+    </dl>
+  </section>
+  {% endif %}
   <div class="history-tools">
     <h2>Events</h2>
     <label>Source<select id="origin"><option value="">All sources</option></select></label>
@@ -48,7 +63,7 @@
   </div>
   {{ series|json_script:"history-data" }}
   <script defer src="{% static 'dashboard/chart.umd.min.js' %}" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo="></script>
-  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-6NOZEqrlUD5o3gkWWD3qbn9yMKRPqmng5gripGs1x+8="></script>
+  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-ZGUwtVA+slyv/xpRZNiAMSP9t3zgHCAwlAliKCHMlPA="></script>
   {% endif %}
 </main>
 {% endblock %}

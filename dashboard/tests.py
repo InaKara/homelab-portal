@@ -17,6 +17,23 @@ from django.urls import reverse
 
 class HistoryTests(TestCase):
     @patch("dashboard.history.read_history")
+    def test_logs_are_admin_only_and_focus_the_selected_service(self, read):
+        url = reverse("logs")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(get_user_model().objects.create_user(username="logs-reader"))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        read.assert_not_called()
+        self.client.force_login(get_user_model().objects.create_superuser(username="logs-admin"))
+        read.return_value = {"items": [[1700000000, "Docker", "error", "Timeout", 4, 1699999990]],
+                             "sources": ["Docker"], "categories": ["Timeout"]}
+        page = self.client.get(url, {"severity": "error", "source": "Docker", "q": "time"})
+        self.assertContains(page, "Timeout")
+        self.assertContains(page, "start=1699999100&amp;end=1700000900&amp;source=Docker")
+        self.assertIn("no-store", page["Cache-Control"])
+        self.assertEqual(json.loads(read.call_args.args[0])["severity"], "error")
+        self.assertEqual(self.client.get(url, {"start": "1"}).status_code, 400)
+
+    @patch("dashboard.history.read_history")
     def test_only_admin_can_read_bounded_history(self, read):
         url = reverse("history")
         self.assertEqual(self.client.get(url).status_code, 302)

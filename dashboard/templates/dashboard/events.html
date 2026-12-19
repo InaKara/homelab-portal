@@ -5,6 +5,7 @@
 <main class="shell overview">
   <div class="page-heading">
     <h1>Events</h1>
+    {% if user.is_superuser %}<a class="button" href="{% url 'logs' %}">System logs</a>{% endif %}
     <span class="sample-label{% if snapshot_stale %} state-warn{% endif %}">{{ source_label }}</span>
     {% if collected_at %}
     <p class="snapshot-time">Captured <time datetime="{{ collected_at|utc|date:'c' }}">{{ collected_at|utc|date:"Y-m-d H:i:s" }} UTC</time></p>

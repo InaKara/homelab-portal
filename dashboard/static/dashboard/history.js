@@ -226,4 +226,8 @@
   chart('Charge cycles', '', [['Cycles', 21]]);
   chart('Collector CPU', '%', [['CPU', 17]]);
   chart('Collector memory', 'MiB', [['Resident', 18]]);
+  if (data.growth?.length) {
+    const sizes = data.growth.map(([at, bytes]) => [at, bytes / 1048576]);
+    chart('History storage', 'MiB', [['Database', 1]], sizes, Math.max(120, step));
+  }
 })();

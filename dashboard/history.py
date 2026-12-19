@@ -2,6 +2,7 @@
 import json
 import socket
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -19,6 +20,46 @@ def read_history(window):
         connection.sendall((window + "\n").encode("ascii"))
         with connection.makefile("rb") as stream:
             return json.loads(stream.readline(1024 * 1024))
+
+
+@never_cache
+@login_required
+@require_GET
+def logs(request):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    window = request.GET.get("window", "24")
+    if window not in WINDOWS:
+        window = "24"
+    options = {"operation": "logs", "window": window}
+    for field in ("source", "severity", "category", "q"):
+        options[field] = request.GET.get(field, "").strip()[:60]
+    if request.GET.get("start") or request.GET.get("end"):
+        try:
+            start = int(request.GET["start"])
+            end = int(request.GET["end"])
+            if not 0 < start < end <= int(datetime.now(timezone.utc).timestamp()) or end - start > 366 * 86400:
+                raise ValueError
+            options.update(start=start, end=end)
+        except (KeyError, ValueError):
+            return render(request, "dashboard/logs.html", {"invalid": True}, status=400)
+    context = {"page": "events", "filters": options, "windows": WINDOWS,
+               "levels": ["critical", "error", "warning"]}
+    if "start" in options:
+        context["interval"] = [datetime.fromtimestamp(options[key], timezone.utc) for key in ("start","end")]
+    try:
+        data = read_history(json.dumps(options))
+        context.update(sources=data["sources"], categories=data["categories"])
+        items = []
+        for last, source, level, category, count, first in data["items"]:
+            focus = urlencode({"start": last - 900, "end": last + 900, "source": source})
+            items.append({"first": datetime.fromtimestamp(first, timezone.utc),
+                          "last": datetime.fromtimestamp(last, timezone.utc), "source": source,
+                          "level": level, "category": category, "count": count, "focus": focus})
+        context["items"] = items
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        context["unavailable"] = True
+    return render(request, "dashboard/logs.html", context)
 
 
 @never_cache
@@ -48,6 +89,12 @@ def history(request):
     try:
         data = read_history(json.dumps(options, ensure_ascii=True) if len(options) > 1 else window)
         context["series"] = data
+        context["log_source"] = request.GET.get("source", "")[:60]
+        if data.get("storage"):
+            at, total, raw, summaries, diagnostics = data["storage"]
+            context["storage"] = {"at": datetime.fromtimestamp(at, timezone.utc),
+                                  "total": total, "raw": raw, "summaries": summaries,
+                                  "diagnostics": diagnostics}
         if data["rows"]:
             last = datetime.fromtimestamp(data["rows"][-1][0], timezone.utc)
             context["last"] = last

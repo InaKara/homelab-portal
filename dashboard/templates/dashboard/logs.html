@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load tz %}
+{% block title %}System logs | Homelab{% endblock %}
+{% block content %}
+<main class="shell overview">
+  <div class="page-heading">
+    <h1>System logs</h1>
+    <a class="button" href="{% url 'events' %}">All events</a>
+  </div>
+  {% if invalid %}
+  <p class="panel source-message">Choose a past interval of up to 366 days. <a href="{% url 'logs' %}">Reset filters</a></p>
+  {% else %}
+  <nav class="history-windows" aria-label="Log window">
+    {% for value, label in windows.items %}
+    <a class="button" href="?window={{ value }}&amp;source={{ filters.source|urlencode }}&amp;category={{ filters.category|urlencode }}&amp;severity={{ filters.severity|urlencode }}&amp;q={{ filters.q|urlencode }}"{% if not filters.start and filters.window == value %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+    <a class="button" href="{% url 'history' %}?window={{ filters.window }}{% if filters.start %}&amp;start={{ filters.start }}&amp;end={{ filters.end }}{% endif %}&amp;source={{ filters.source|urlencode }}">View charts</a>
+  </nav>
+  {% if interval %}<p class="snapshot-time">{{ interval.0|utc|date:"Y-m-d H:i" }} – {{ interval.1|utc|date:"Y-m-d H:i" }} UTC</p>{% endif %}
+  <form class="history-tools" method="get">
+    <input type="hidden" name="window" value="{{ filters.window }}">
+    {% if filters.start %}
+    <input type="hidden" name="start" value="{{ filters.start }}">
+    <input type="hidden" name="end" value="{{ filters.end }}">
+    {% endif %}
+    <label>Service<select name="source"><option value="">All services</option>
+      {% for name in sources %}<option{% if name == filters.source %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+    <label>Severity<select name="severity"><option value="">All levels</option>
+      {% for level in levels %}<option value="{{ level }}"{% if level == filters.severity %} selected{% endif %}>{{ level|capfirst }}</option>{% endfor %}
+    </select></label>
+    <label>Category<select name="category"><option value="">All categories</option>
+      {% for name in categories %}<option{% if name == filters.category %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select></label>
+    <label>Search<input type="search" name="q" maxlength="60" placeholder="Service or category" value="{{ filters.q }}"></label>
+    <button class="button">Apply</button>
+    <a href="{% url 'logs' %}">Reset</a>
+  </form>
+  {% if unavailable %}
+  <p class="panel source-message">System logs are temporarily unavailable.</p>
+  {% else %}
+  <div class="panel table-panel">
+    <table>
+      <thead><tr><th>Last seen (UTC)</th><th>Service</th><th>Severity</th><th>Category</th><th>Count</th><th>First seen (UTC)</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td><a class="history-link" href="{% url 'history' %}?{{ item.focus }}">{{ item.last|utc|date:"Y-m-d H:i:s" }}</a></td>
+          <td>{{ item.source }}</td><td><span class="state {% if item.level == 'warning' %}state-warn{% else %}state-bad{% endif %}">{{ item.level }}</span></td>
+          <td>{{ item.category }}</td><td>{{ item.count }}</td><td>{{ item.first|utc|date:"Y-m-d H:i:s" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6">No matching diagnostics in this interval.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

@@ -57,6 +57,33 @@ class HistoryTests(TestCase):
 
 
 class UserInputTests(TestCase):
+    @patch("dashboard.user_input.exchange")
+    def test_multi_field_request(self, exchange):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(get_user_model().objects.create_superuser(username="form-admin"))
+        url = reverse("user_input", args=["b" * 32])
+        form = {"state": "waiting", "kind": "fields", "title": "Example <script>",
+                "message": "Local request", "fields": [
+                    {"label": "First", "min": 1, "max": 20},
+                    {"label": "Second", "min": 6, "max": 6, "numeric": True}]}
+        exchange.return_value = form
+        page = client.get(url)
+        self.assertContains(page, "Example &lt;script&gt;")
+        self.assertContains(page, 'name="answer"', count=2)
+        self.assertContains(page, 'inputmode="numeric"')
+        self.assertIn("no-store", page["Cache-Control"])
+        data = {"answer": ["example&+", "012345"]}
+        self.assertEqual(client.post(url, data).status_code, 403)
+        data["csrfmiddlewaretoken"] = client.cookies["csrftoken"].value
+        exchange.side_effect = [{"state": "invalid"}, form, {"state": "submitted"}]
+        retry = client.post(url, data)
+        self.assertNotContains(retry, "012345")
+        self.assertContains(retry, "Check the format")
+        sent = client.post(url, data)
+        self.assertContains(sent, "Response sent")
+        self.assertNotContains(sent, "012345")
+        exchange.assert_called_with("b" * 32, "submit", answers=data["answer"])
+
     def test_only_an_authorized_csrf_protected_post_forwards_a_response(self):
         client = Client(enforce_csrf_checks=True)
         url = reverse("user_input", args=["a" * 32])

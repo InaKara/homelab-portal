@@ -1,10 +1,23 @@
 {% extends 'base.html' %}
-{% block title %}Cloud sign-in | Homelab{% endblock %}
+{% block title %}Secure request | Homelab{% endblock %}
 {% block content %}
 <main class="shell">
-  <div class="page-heading"><h1>{% if kind == 'proton_link' %}Proton Photos sign-in{% else %}iCloud sign-in{% endif %}</h1></div>
-  <section class="panel login-panel" aria-label="Cloud sign-in request">
-    {% if state == 'waiting' and kind == 'proton_link' %}
+  <div class="page-heading"><h1>{% if kind == 'fields' %}{{ title }}{% elif kind == 'proton_link' %}Proton Photos sign-in{% elif kind == 'password' or kind == 'code' %}iCloud sign-in{% else %}Secure request{% endif %}</h1></div>
+  <section class="panel login-panel" aria-label="Secure request">
+    {% if state == 'waiting' and kind == 'fields' %}
+      <p>{{ message }}</p>
+      <form method="post" autocomplete="off">
+        {% csrf_token %}
+        {% if invalid %}<p role="alert">Check the format of each value and try again.</p>{% endif %}
+        {% for field in fields %}
+          <label for="answer-{{ forloop.counter }}">{{ field.label }}</label>
+          <input id="answer-{{ forloop.counter }}" name="answer" type="password"
+                 minlength="{{ field.min }}" maxlength="{{ field.max }}" required
+                 {% if field.numeric %}inputmode="numeric" autocomplete="one-time-code"{% else %}autocomplete="off"{% endif %}>
+        {% endfor %}
+        <button type="submit" class="button">Send to 8T</button>
+      </form>
+    {% elif state == 'waiting' and kind == 'proton_link' %}
       <p>Sign in to Proton to continue the photo copy on the 8T.</p>
       <a class="button" href="{{ url }}" rel="noreferrer">Continue on Proton</a>
     {% elif state == 'waiting' and kind == 'code' or state == 'waiting' and kind == 'password' %}

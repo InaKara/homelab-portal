@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 
@@ -28,6 +29,7 @@ def exchange(identifier, operation, **values):
 
 
 @never_cache
+@sensitive_post_parameters()
 @login_required
 @require_http_methods(["GET", "POST"])
 def user_input(request, identifier):
@@ -36,7 +38,13 @@ def user_input(request, identifier):
     context = {"state": "unavailable"}
     if re.fullmatch(r"[0-9a-f]{32}", identifier):
         if request.method == "POST":
-            result = exchange(identifier, "submit", value=request.POST.get("response", ""))
+            if "answer" in request.POST:
+                answers = request.POST.getlist("answer")
+                if len(answers) > 4 or any(len(v) > 256 for v in answers):
+                    raise PermissionDenied
+                result = exchange(identifier, "submit", answers=answers)
+            else:
+                result = exchange(identifier, "submit", value=request.POST.get("response", ""))
             context = {"state": result["state"]} if result.get("state") == "submitted" else exchange(identifier, "status")
             context["invalid"] = result.get("state") == "invalid"
         else:

@@ -162,7 +162,7 @@
     card.append(heading, plot);
     grid.append(card);
     const datasets = fields.map(([label, column], i) => ({
-      stepped: title === 'Power source' ? 'after' : false,
+      stepped: ['Power source', 'Wi-Fi power saving'].includes(title) ? 'after' : false,
       label, borderColor: colors[i], backgroundColor: colors[i], borderWidth: 2,
       pointRadius: points.length < 3 ? 3 : 0, pointHoverRadius: 4,
       data: points.map(row => ({x: Math.max(start, row[0]), y: row[column] ?? null}))
@@ -211,6 +211,26 @@
   chart('Battery level', '%', [['Charge', 4], ['Lower limit', 13], ['Upper limit', 14]]);
   chart('Net battery power', 'W', [['Positive while charging', 5]]);
   chart('Wi-Fi', 'MB/s', [['Download', 7], ['Upload', 8]]);
+  if (data.wifi) {
+    // The host returns one value per time bucket. Missing readings must stay gaps.
+    const wifiChart = (title, unit, fields, scale = 1) => {
+      const samples = rows.map(([ts], i) => [ts, ...fields.map(([, key]) => {
+        const value = data.wifi['wifi_' + key]?.[i];
+        return Number.isFinite(value) ? value * scale : null;
+      })]);
+      chart('Wi-Fi ' + title, unit, fields.map(([label], i) => [label, i + 1]), samples);
+    };
+    wifiChart('signal', 'dBm', [['Signal', 'signal_dbm']]);
+    wifiChart('link rate', 'Mbit/s', [['Receive', 'rx_mbps'], ['Transmit', 'tx_mbps']]);
+    wifiChart('power saving', '%', [['Samples enabled', 'power_save']], 100);
+    wifiChart('packet drops', 'packets/s', [
+      ['Receive', 'rx_dropped_s'], ['Transmit', 'tx_dropped_s'], ['Station RX misc', 'rx_misc_s']
+    ]);
+    wifiChart('errors', 'errors/s', [['Receive', 'rx_errors_s'], ['Transmit', 'tx_errors_s']]);
+    wifiChart('retries and failures', 'events/s', [
+      ['TX retries', 'tx_retries_s'], ['TX failed', 'tx_failed_s'], ['Beacon loss', 'beacon_loss_s']
+    ]);
+  }
   chart('Disk', 'MB/s', [['Read', 9], ['Write', 10]]);
   const slow = (title, unit, label, column) => chart(title, unit, [[label, column]], data.workloads, Math.max(step, 60));
   slow('Container CPU', '%', data.container, 3);

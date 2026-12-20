@@ -17,6 +17,18 @@ from django.urls import reverse
 
 class HistoryTests(TestCase):
     @patch("dashboard.history.read_history")
+    def test_wifi_history_keeps_missing_samples_and_zero(self, read):
+        self.client.force_login(get_user_model().objects.create_superuser(username="wifi-reader"))
+        wifi = {"wifi_signal_dbm": [None, -53], "wifi_power_save": [None, 0]}
+        read.return_value = {"rows": [[1700000000, 5], [1700000005, 8]],
+                             "events": [], "step": 5, "wifi": wifi}
+        page = self.client.get(reverse("history"))
+        self.assertContains(page, json.dumps(wifi))
+        script = Path(__file__).parent / "static/dashboard/history.js"
+        digest = b64encode(sha256(script.read_bytes().replace(b"\r\n", b"\n")).digest()).decode()
+        self.assertContains(page, f'integrity="sha256-{digest}"')
+
+    @patch("dashboard.history.read_history")
     def test_logs_are_admin_only_and_focus_the_selected_service(self, read):
         url = reverse("logs")
         self.assertEqual(self.client.get(url).status_code, 302)

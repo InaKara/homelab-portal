@@ -17,6 +17,16 @@ from django.urls import reverse
 
 class HistoryTests(TestCase):
     @patch("dashboard.history.read_history")
+    def test_transfer_memory_history_keeps_gaps_and_zero_writes(self, read):
+        self.client.force_login(get_user_model().objects.create_superuser(username="history-reader"))
+        hardware = {"proton_memory_mib": [None, 182.5], "proton_dirty_mib": [None, 0],
+                    "proton_writeback_mib": [None, 0.25], "system_dirty_mib": [1, 2]}
+        read.return_value = {"rows": [[1700000000, 5], [1700000005, 8]],
+                             "events": [], "step": 5, "hardware": hardware}
+        page = self.client.get(reverse("history"))
+        self.assertContains(page, json.dumps(hardware))
+
+    @patch("dashboard.history.read_history")
     def test_wifi_history_keeps_missing_samples_and_zero(self, read):
         self.client.force_login(get_user_model().objects.create_superuser(username="wifi-reader"))
         wifi = {"wifi_signal_dbm": [None, -53], "wifi_power_save": [None, 0]}

@@ -208,6 +208,26 @@
   }
   chart('Temperature', '°C', [['CPU peak', 2], ['Battery peak', 3]]);
   chart('Utilization', '%', [['CPU', 1], ['Memory', 6]]);
+  if (data.hardware) {
+    // Each series is the maximum in the time bucket. A stopped job leaves a gap.
+    const memoryChart = (title, fields) => {
+      const samples = rows.map(([ts], i) => [ts, ...fields.map(([, key]) => {
+        const value = data.hardware[key + '_mib']?.[i];
+        return Number.isFinite(value) ? value : null;
+      })]);
+      chart(title, 'MiB', fields.map(([label], i) => [label, i + 1]), samples);
+    };
+    memoryChart('Proton Photos memory', [
+      ['Total', 'proton_memory'], ['Anonymous', 'proton_anon'],
+      ['File cache', 'proton_cache'], ['Peak since start', 'proton_peak']
+    ]);
+    memoryChart('Proton Photos write cache', [
+      ['Pending writes', 'proton_dirty'], ['Writing', 'proton_writeback']
+    ]);
+    memoryChart('System write cache', [
+      ['Pending writes', 'system_dirty'], ['Writing', 'system_writeback']
+    ]);
+  }
   chart('Battery level', '%', [['Charge', 4], ['Lower limit', 13], ['Upper limit', 14]]);
   chart('Net battery power', 'W', [['Positive while charging', 5]]);
   chart('Wi-Fi', 'MB/s', [['Download', 7], ['Upload', 8]]);

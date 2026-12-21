@@ -120,6 +120,40 @@
   }
   get('filter').oninput = source.onchange = showEvents;
   showEvents();
+  if (data.qnap && data.qnap[1] != null) {
+    const [at, ok, missed] = data.qnap;
+    const state = Date.now() / 1000 - at > 10 ? 'status stale' : ok ? 'writing' : 'unconfirmed';
+    const indicator = get('history-replica');
+    indicator.textContent = 'QNAP History · ' + state + ' at ' + stamp(at).replace('T', ' ') +
+      (local ? ' local' : ' UTC') + ' · ' + missed + ' unsent samples since collector start';
+    indicator.hidden = false;
+  }
+  const processes = data.processes || [];
+  function selectSample(index) {
+    const [at, leaders, lost, count] = processes[index];
+    get('process-time').value = index;
+    get('process-at').textContent = stamp(at).replace('T', ' ') + (local ? ' local' : ' UTC');
+    get('process-coverage').textContent = count + ' processes sampled. ' +
+      (lost == null ? 'Disk tracing unavailable.' : lost ? lost + ' disk events missed.' :
+        'Disk activity is attributed to the submitting task, which may be a kernel worker.');
+    get('process-prev').disabled = index === 0;
+    get('process-next').disabled = index === processes.length - 1;
+    const body = get('process-rows');
+    body.replaceChildren();
+    for (const process of leaders) {
+      const row = body.insertRow();
+      for (const value of process) row.insertCell().textContent = value ?? '—';
+    }
+  }
+  if (processes.length) {
+    const slider = get('process-time');
+    slider.max = processes.length - 1;
+    slider.oninput = () => selectSample(Number(slider.value));
+    get('process-prev').onclick = () => selectSample(Math.max(0, Number(slider.value) - 1));
+    get('process-next').onclick = () => selectSample(Math.min(processes.length - 1, Number(slider.value) + 1));
+    get('process-last').onclick = () => selectSample(processes.length - 1);
+    selectSample(processes.length - 1);
+  }
   if (!rows.length) return;
 
   const bands = {
@@ -164,6 +198,8 @@
     const datasets = fields.map(([label, column], i) => ({
       stepped: ['Power source', 'Wi-Fi power saving'].includes(title) ? 'after' : false,
       label, borderColor: colors[i], backgroundColor: colors[i], borderWidth: 2,
+      spanGaps: step === 1 && (title.startsWith('Wi-Fi ') || ['Sensor', 'Memory', 'Collector CPU',
+        'Collector memory', 'Battery capacity', 'Charge cycles', 'Battery level'].includes(title)) ? 6 : false,
       pointRadius: points.length < 3 ? 3 : 0, pointHoverRadius: 4,
       data: points.map(row => ({x: Math.max(start, row[0]), y: row[column] ?? null}))
     }));
@@ -171,6 +207,12 @@
       type: 'line', data: {datasets}, plugins: [bands],
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
+        onClick(event, items) {
+          if (!processes.length || !items.length) return;
+          const at = points[items[0].index][0];
+          const index = processes.findLastIndex(row => row[0] === at);
+          if (index >= 0) selectSample(index);
+        },
         interaction: {mode: 'index', intersect: false},
         onHover(event, items, active) {
           if (!items.length) return;
@@ -195,7 +237,7 @@
         },
         scales: {
           x: {type: 'linear', min: start, max: end, ticks: {maxTicksLimit: 5, color: '#a7baac',
-            callback: v => span >= 86400 ? stamp(v).slice(5, 10) : stamp(v).slice(11, 16)}, grid: {display: false}},
+            callback: v => span >= 86400 ? stamp(v).slice(5, 10) : stamp(v).slice(11, step === 1 ? 19 : 16)}, grid: {display: false}},
           y: {ticks: {color: '#a7baac'}, grid: {color: '#314039'}}
         }
       }
@@ -209,6 +251,9 @@
   chart('Temperature', '°C', [['CPU peak', 2], ['Battery peak', 3]]);
   chart('Utilization', '%', [['CPU', 1], ['Memory', 6]]);
   if (data.hardware) {
+    const pressure = rows.map(([ts], i) => [ts, ...['io', 'mem'].flatMap(resource =>
+      ['some', 'full'].map(level => data.hardware[resource + '_psi_' + level + '_pct']?.[i] ?? null))]);
+    chart('Resource pressure', '%', [['I/O some', 1], ['I/O full', 2], ['Memory some', 3], ['Memory full', 4]], pressure);
     // Each series is the maximum in the time bucket. A stopped job leaves a gap.
     const memoryChart = (title, fields) => {
       const samples = rows.map(([ts], i) => [ts, ...fields.map(([, key]) => {

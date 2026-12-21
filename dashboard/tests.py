@@ -17,6 +17,18 @@ from django.urls import reverse
 
 class HistoryTests(TestCase):
     @patch("dashboard.history.read_history")
+    def test_second_by_second_process_inspection(self, read):
+        self.client.force_login(get_user_model().objects.create_superuser(username="process-reader"))
+        read.return_value = {"rows": [[1700000000, 5]], "events": [], "step": 1,
+                             "processes": [[1700000000, [["tar", 42, 10, 50, None, 0]], 20, 21]]}
+        page = self.client.get(reverse("history"), {"window": "10m"})
+        query = json.loads(read.call_args.args[0])
+        self.assertEqual(query["end"] - query["start"], 600)
+        self.assertContains(page, 'id="process-rows"')
+        self.assertContains(page, json.dumps(read.return_value["processes"]))
+        self.assertContains(page, 'href="?window=10m" aria-current="page"')
+
+    @patch("dashboard.history.read_history")
     def test_transfer_memory_history_keeps_gaps_and_zero_writes(self, read):
         self.client.force_login(get_user_model().objects.create_superuser(username="history-reader"))
         hardware = {"proton_memory_mib": [None, 182.5], "proton_dirty_mib": [None, 0],

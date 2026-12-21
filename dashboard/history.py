@@ -69,10 +69,14 @@ def history(request):
     if not request.user.is_superuser:
         raise PermissionDenied
     window = request.GET.get("window", "1")
-    if window not in WINDOWS:
+    windows = {"10m": "10m", **WINDOWS}
+    if window not in windows:
         window = "1"
-    context = {"page": "history", "window": window, "windows": WINDOWS}
-    options = {"window": window}
+    context = {"page": "history", "window": window, "windows": windows}
+    options = {"window": "1" if window == "10m" else window}
+    if window == "10m":
+        now = int(datetime.now(timezone.utc).timestamp())
+        options.update(start=now - 600, end=now)
     for key in ("container", "metric"):
         if request.GET.get(key):
             options[key] = request.GET[key][:96]

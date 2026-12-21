@@ -34,6 +34,26 @@
     <label>Sensor or CPU core<select id="metric">{% for name in series.metrics %}<option{% if name == series.metric %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
   </div>
   <div id="jobs"></div>
+  <p id="history-replica" class="snapshot-time" hidden></p>
+  {% if series.processes %}
+  <section class="panel source-message">
+    <div class="section-header"><h2>Top processes</h2><output id="process-at" for="process-time"></output></div>
+    <div class="history-tools">
+      <label>Sample<input type="range" id="process-time" min="0" step="1"></label>
+      <button type="button" id="process-prev" class="button">Previous</button>
+      <button type="button" id="process-next" class="button">Next</button>
+      <button type="button" id="process-last" class="button">Latest</button>
+    </div>
+    <p class="snapshot-time">Highest CPU, resident memory, disk reads and writes at this sample. CPU is per core. <span id="process-coverage"></span></p>
+    <div class="table-panel">
+      <table><thead><tr><th>Process</th><th>PID</th><th>CPU %</th><th>RAM MiB</th><th>Read KiB/s</th><th>Write KiB/s</th></tr></thead>
+        <tbody id="process-rows"></tbody>
+      </table>
+    </div>
+  </section>
+  {% elif series.step > 1 %}
+  <p class="snapshot-time">Select 10m or zoom in to see individual seconds and the busiest processes.</p>
+  {% endif %}
   {% if series.resolution %}
   <p class="snapshot-time">{{ series.samples }} samples · {% if series.resolution == 3600 %}Hourly summaries{% elif series.resolution == 60 %}Minute summaries{% else %}Raw measurements{% endif %} · {{ series.step }} s per chart interval</p>
   {% endif %}
@@ -63,7 +83,7 @@
   </div>
   {{ series|json_script:"history-data" }}
   <script defer src="{% static 'dashboard/chart.umd.min.js' %}" integrity="sha256-SERKgtTty1vsDxll+qzd4Y2cF9swY9BCq62i9wXJ9Uo="></script>
-  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-25dADyTj0uhzA44XMphzbuLtVpMXb69cf1MCbfp2kH8="></script>
+  <script defer src="{% static 'dashboard/history.js' %}" integrity="sha256-KfS9iQeXWRI4ZtXmrifOr6+sm8dF/z1aEr4JSToBf0s="></script>
   {% endif %}
 </main>
 {% endblock %}
